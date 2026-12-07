@@ -241,7 +241,7 @@ export function MainlineApp({ workId, title, owner, close, openSettings, quickPl
     ? `linear-gradient(155deg,rgba(248,240,250,.64),rgba(229,238,250,.66) 55%,rgba(242,234,246,.68)), ${mainlineWallpaper.style.backgroundImage}`
     : wallpaperGradients[mainlineWallpaper.choice.preset] ?? wallpaperGradients.pearl;
   const wallpaperStyle = { backgroundImage: wallpaperImage, backgroundSize: "cover", backgroundPosition: "center" } as const;
-  return <div className="mainline-app" style={wallpaperStyle}>
+  return <div className={`mainline-app ${page === "editor" ? "mainline-editor-screen" : ""}`} style={wallpaperStyle} onPointerDown={e=>e.stopPropagation()} onPointerMove={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()} onPointerCancel={e=>e.stopPropagation()}>
     {page === "library" && <>
       {top("主線劇本庫", close)}
       <p className="ml-note">點進主線只會開啟劇本庫，不會呼叫 API。每本劇本的遊玩進度各自保存。</p>
@@ -260,7 +260,7 @@ export function MainlineApp({ workId, title, owner, close, openSettings, quickPl
     {page === "editor" && draft && <>
       {top("編輯劇本", () => setPage("library"))}
       <div className="ml-tabs">{["基本資料", "玩家", "攻略角色", "通用數值"].map(t => <button key={t} className={section === t ? "active" : ""} onClick={() => setSection(t)}>{t}</button>)}</div>
-      <div className="ml-editor">
+      <div className="ml-editor-scroll"><div className="ml-editor">
         {section === "基本資料" && <>
           {input("劇本名稱", draft.name, v => changeDraft(s => ({...s,name:v})), "輸入名稱")}
           {input("一句話簡介", draft.tagline, v => changeDraft(s => ({...s,tagline:v})), "可留空")}
@@ -298,7 +298,7 @@ export function MainlineApp({ workId, title, owner, close, openSettings, quickPl
           </section>)}
           <button className="ml-secondary" onClick={()=>changeDraft(s=>({...s,stats:[...s.stats,{id:freshId(),name:"",initial:0,min:0,max:100,description:""}]}))}><Plus size={15}/> 新增通用數值</button>
         </>}
-      </div>
+      </div></div>
       <div className="ml-sticky"><button className="ml-secondary" onClick={()=>setPage("library")}>取消</button><button className="ml-primary" onClick={saveDraft}><Check size={16}/> 儲存草稿</button></div>
     </>}
     {page === "confirm" && current && <>

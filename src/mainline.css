@@ -73,3 +73,10 @@
 .ml-bg-ai small{font-size:10px;line-height:1.45}
 .ml-coming-soon{flex:none;padding:4px 7px;border-radius:999px;background:#ebe6f0;font-size:9px}
 @media(max-width:480px){.ml-menu-trigger{padding:6px 8px}.ml-drawer{width:min(94vw,390px)}.ml-drawer-content{padding-inline:10px}}
+
+/* Keep editor controls fixed while the form itself uses a reliable iOS scroll area. */
+.mainline-editor-screen{overflow:hidden;touch-action:pan-y;overscroll-behavior-y:contain}
+.mainline-editor-screen>.ml-top,.mainline-editor-screen>.ml-tabs,.mainline-editor-screen>.ml-sticky{flex:none}
+.mainline-editor-screen>.ml-editor-scroll{flex:1 1 0;min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;padding-bottom:8px}
+.mainline-editor-screen .ml-editor{min-height:min-content;flex:none}
+.mainline-editor-screen>.ml-sticky{position:relative;bottom:auto}
