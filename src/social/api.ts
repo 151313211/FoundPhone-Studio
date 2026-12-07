@@ -218,6 +218,55 @@ export async function requestChatReply(
 
 const mainlineApps = ["wechat", "qq", "weibo", "douyin", "bilibili"] as const;
 export type MainlineMessage = { characterId: string; app: typeof mainlineApps[number]; body: string };
+/** Backward-compatible numbered choice extraction for models that put 1–5 in narrative only. */
+export function extractMainlineChoices(narrative: string, declared: string[] = []): { narrative: string; choices: string[] } {
+  const lines = narrative.split(/\r?\n/);
+  const marker = (line: string) => {
+    const match = line.match(/^\s*(?:[-*]\s*)?([1-5])[.．、)]\s*(.+?)\s*$/);
+    return match ? { number: Number(match[1]), text: match[2] } : undefined;
+  };
+  const heading = /(此刻|你可以|可以選|可選|選項|選擇|請選|以下選項|choose|options)/i;
+  for (let start = 0; start < lines.length; start++) {
+    if (marker(lines[start])?.number !== 1) continue;
+    const parsed: string[] = [];
+    let current = marker(lines[start])!.text;
+    let expected = 2;
+    let end = start;
+    let nextIndex = start + 1;
+    for (; nextIndex < lines.length && expected <= 5; nextIndex++) {
+      const m = marker(lines[nextIndex]);
+      if (m?.number === expected) {
+        parsed.push(current);
+        current = m.text;
+        expected++;
+        end = nextIndex;
+        continue;
+      }
+      if (m) break;
+      if (!lines[nextIndex].trim()) break;
+      if (/^\s*(?:---+|___+)\s*$/.test(lines[nextIndex])) break;
+      current += ` ${lines[nextIndex].trim()}`;
+      end = nextIndex;
+    }
+    parsed.push(current);
+    if (parsed.length < 2) continue;
+    const hasHeading = lines.slice(Math.max(0, start - 3), start).some(line => heading.test(line));
+    const hasTrailingText = lines.slice(end + 1).some(line => line.trim());
+    if (!hasHeading && !(parsed.length >= 3 && !hasTrailingText)) continue;
+    let removeFrom = start;
+    if (hasHeading) {
+      for (let i = start - 1; i >= Math.max(0, start - 3); i--) {
+        if (heading.test(lines[i])) { removeFrom = i; break; }
+      }
+    }
+    const clean = (s: string) => s.replace(/\*{1,2}/g, "").replace(/`/g, "").replace(/\s+/g, " ").trim();
+    const choices = declared.length ? declared : parsed.map(clean).filter(Boolean).slice(0, 5);
+    const cleanedNarrative = [...lines.slice(0, removeFrom), ...lines.slice(end + 1)]
+      .join("\n").replace(/\n{3,}/g, "\n\n").trim();
+    return { narrative: cleanedNarrative || narrative.trim(), choices };
+  }
+  return { narrative: narrative.trim(), choices: declared.slice(0, 5) };
+}
 const mainlineAppIds = ["wechat", "qq", "weibo", "douyin", "bilibili", "twitter", "instagram", "threads", "tiktok", "facebook", "youtube", "line", "messenger", "discord"] as const;
 /** A confirmed mainline turn; this endpoint is never called by opening the library or editing drafts. */
 export async function requestMainlineTurn(
@@ -239,7 +288,7 @@ export async function requestMainlineTurn(
   const raw = await complete(e, [
     {
       role: "system",
-      content: `你是互動文字主線主持人，請全程使用繁體中文，尊重玩家劇本、人物設定與互動邊界。只補充劇本尚未設定的內容，不要覆蓋已填資料。根據玩家行動與同一存檔的 App 聊天自然推進故事，不替玩家決定行動，也不替玩家做選擇。每回合請另外提供 1 至 5 個可選擇的下一步 choices，內容要具體、可多選，由介面編號顯示。角色的聊天訊息放進 messages，只能使用 wechat、qq、weibo、douyin、bilibili；中國角色不得使用海外 App。若且唯若本回合劇情明確發生社群／App 操作（例如玩家發文、角色留言、角色回覆），才寫入 appUpdates，不要憑空新增未在劇情發生的操作。appUpdates 的 app 必須在已安裝清單中；玩家可使用任一已安裝 App，NPC 僅可使用 wechat、qq、weibo、douyin、bilibili。appUpdates 支援 post（actor 為 player 或角色ID）、comment、like；post/comment 需要 body，comment/like 的 targetId 必須是可用貼文 ID 或本回合新貼文的 update:<id>。只輸出 JSON：{"narrative":"劇情回覆","choices":["選項文字"],"statChanges":{"數值ID":數字增減量},"affinityChanges":{"角色ID":數字增減量},"messages":[{"characterId":"攻略角色ID","app":"wechat","body":"角色訊息"}],"appUpdates":[{"id":"本回合唯一ID","type":"post","app":"twitter","actor":"player","body":"發文內容"},{"id":"回覆ID","type":"comment","app":"twitter","actor":"角色ID","targetId":"update:本回合唯一ID","body":"留言內容"}]}。沒有變化時回傳空物件／空陣列。數值變化必須是有限數字；只能使用劇本中已存在的角色ID和數值ID。${ctx.dmInstructions ? `\n\n【玩家的 DM 修正指示】\n${ctx.dmInstructions}\n本指示必須優先遵守，不要再輸出玩家明確排除的內容。` : ""}${ctx.worldBook ? `\n\n【玩家匯入的世界書／劇情約束】\n${ctx.worldBook}` : ""}`,
+      content: `你是互動文字主線主持人，請全程使用繁體中文，尊重玩家劇本、人物設定與互動邊界。只補充劇本尚未設定的內容，不要覆蓋已填資料。根據玩家行動與同一存檔的 App 聊天自然推進故事，不替玩家決定行動，也不替玩家做選擇。每回合請另外提供 1 至 5 個可選擇的下一步 choices，內容要具體、可多選，由介面編號顯示；選項只放在 choices 陣列，不要在 narrative 重複列出編號選項。角色的聊天訊息放進 messages，只能使用 wechat、qq、weibo、douyin、bilibili；中國角色不得使用海外 App。若且唯若本回合劇情明確發生社群／App 操作（例如玩家發文、角色留言、角色回覆），才寫入 appUpdates，不要憑空新增未在劇情發生的操作。appUpdates 的 app 必須在已安裝清單中；玩家可使用任一已安裝 App，NPC 僅可使用 wechat、qq、weibo、douyin、bilibili。appUpdates 支援 post（actor 為 player 或角色ID）、comment、like；post/comment 需要 body，comment/like 的 targetId 必須是可用貼文 ID 或本回合新貼文的 update:<id>。只輸出 JSON：{"narrative":"劇情回覆","choices":["選項文字"],"statChanges":{"數值ID":數字增減量},"affinityChanges":{"角色ID":數字增減量},"messages":[{"characterId":"攻略角色ID","app":"wechat","body":"角色訊息"}],"appUpdates":[{"id":"本回合唯一ID","type":"post","app":"twitter","actor":"player","body":"發文內容"},{"id":"回覆ID","type":"comment","app":"twitter","actor":"角色ID","targetId":"update:本回合唯一ID","body":"留言內容"}]}。沒有變化時回傳空物件／空陣列。數值變化必須是有限數字；只能使用劇本中已存在的角色ID和數值ID。${ctx.dmInstructions ? `\n\n【玩家的 DM 修正指示】\n${ctx.dmInstructions}\n本指示必須優先遵守，不要再輸出玩家明確排除的內容。` : ""}${ctx.worldBook ? `\n\n【玩家匯入的世界書／劇情約束】\n${ctx.worldBook}` : ""}`,
     },
     {
       role: "user",
@@ -257,7 +306,8 @@ export async function requestMainlineTurn(
   if (!parsed.success) throw Error("主線 API 回傳格式無效；請確認模型能依 JSON 格式回覆");
   const messages = parsed.data.messages.filter((m): m is MainlineMessage => (mainlineApps as readonly string[]).includes(m.app));
   const appUpdates = parsed.data.appUpdates.filter((u): u is MainlineSocialUpdate => (mainlineAppIds as readonly string[]).includes(u.app));
-  return { ...parsed.data, messages, appUpdates };
+  const separated = extractMainlineChoices(parsed.data.narrative, parsed.data.choices);
+  return { ...parsed.data, ...separated, messages, appUpdates };
 }
 
 /** Describes a sticker image (meaning + emotion) with the 讯息 API, OpenAI-style image_url. */

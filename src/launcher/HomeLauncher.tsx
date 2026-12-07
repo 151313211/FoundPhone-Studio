@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode, type PointerEvent } from "react";
 import {
   Search,
+  BookOpen,
   Plus,
   Minus,
   ChevronLeft,
@@ -631,6 +632,7 @@ export function HomeLauncher(p: Props) {
           搜尋
         </button>
       </div>
+      {!editing && !sheet && <button className="mainline-quick-launch" aria-label="直接進入主線劇情" onClick={() => p.open("mainline-play")}><BookOpen size={18}/><span>主線</span></button>}
       <div data-drop-zone="dock">
         <AppDock>
           {apps

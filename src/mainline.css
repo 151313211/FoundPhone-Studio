@@ -34,3 +34,7 @@
 .ml-dm-modes small{margin-top:3px;color:#756b89;font-size:10px;line-height:1.45}
 .ml-dm-modal>footer{display:flex;justify-content:flex-end;gap:8px;padding-top:2px}
 @media(max-width:480px){.ml-play-actions{gap:4px}.ml-play-actions button{padding:6px 8px;font-size:10px}.ml-compose{gap:5px}.ml-dm-trigger{width:38px}.ml-compose .ml-primary{min-width:70px;padding-inline:8px;font-size:11px}}
+.ml-compose-area{display:flex;flex:none;flex-direction:column;gap:3px;width:100%}
+.ml-options-trigger{align-self:flex-end;display:flex;align-items:center;justify-content:center;gap:5px;min-height:28px;padding:4px 10px;border:1px solid rgba(255,255,255,.92);border-radius:999px;background:rgba(255,255,255,.72);color:#6e5b8a;font-size:10px;box-shadow:0 2px 8px rgba(73,62,110,.08)}
+.ml-options-trigger.active{background:linear-gradient(140deg,#aa8adf,#d88dbb);color:#fff}
+@media(max-width:480px){.ml-compose-area{gap:1px}.ml-options-trigger{min-height:25px;padding:3px 9px;font-size:9px}}

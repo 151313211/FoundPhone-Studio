@@ -222,6 +222,7 @@ function PhoneRuntime({
 }) {
   const [app, setApp] = useState("");
   const [mainlineOpen, setMainlineOpen] = useState(false);
+  const [mainlineQuickPlay, setMainlineQuickPlay] = useState(false);
   const [homeRequest, setHomeRequest] = useState(0);
   const [locked, setLocked] = useState(!creator);
   const [pinOpen, setPinOpen] = useState(false);
@@ -358,10 +359,11 @@ function PhoneRuntime({
       if (!recent.includes(id) && id !== app) appSnapshots.current.delete(id);
   };
   const open = (id: string) => {
-    if (id === "mainline") {
+    if (id === "mainline" || id === "mainline-play") {
       setApp("");
       setFolder("");
       setPanel("");
+      setMainlineQuickPlay(id === "mainline-play");
       setMainlineOpen(true);
       return;
     }
@@ -481,6 +483,7 @@ function PhoneRuntime({
                 setPanel("switcher");
               } else {
                 setMainlineOpen(false);
+                setMainlineQuickPlay(false);
                 setApp("");
                 setPanel("");
                 setFolder("");
@@ -911,8 +914,9 @@ function PhoneRuntime({
               workId={work.id}
               title={work.title}
               owner={work.phone.owner}
-              close={() => setMainlineOpen(false)}
-              openSettings={() => { setMainlineOpen(false); open("settings"); }}
+              quickPlay={mainlineQuickPlay}
+              close={() => { setMainlineOpen(false); setMainlineQuickPlay(false); }}
+              openSettings={() => { setMainlineOpen(false); setMainlineQuickPlay(false); open("settings"); }}
             />
           )}
           <button
@@ -928,6 +932,7 @@ function PhoneRuntime({
               setHomeRequest((n) => n + 1);
               setKeyboard(false);
               setMainlineOpen(false);
+              setMainlineQuickPlay(false);
               setApp("");
               setFolder("");
               setPanel("");

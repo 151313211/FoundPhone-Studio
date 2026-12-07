@@ -1,7 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { requestMainlineTurn, type Endpoint } from "./api";
+import { extractMainlineChoices, requestMainlineTurn, type Endpoint } from "./api";
 const endpoint: Endpoint = { baseUrl: "https://api.example/v1", apiKey: "test", model: "story-model" };
 afterEach(() => vi.unstubAllGlobals());
+describe("mainline choice extraction", () => {
+  it("moves legacy numbered options out of the narrative and into the tap-to-select list", () => {
+    const result = extractMainlineChoices("故事先繼續一段。\n\n**【此刻，你可以：】**\n1. **回覆朋友**——簡短說明。\n2. 去看看訊息。\n3. 暫時不回覆。\n4. 整理一下思緒。\n5. **自行行動**。");
+    expect(result.choices).toEqual(["回覆朋友——簡短說明。", "去看看訊息。", "暫時不回覆。", "整理一下思緒。", "自行行動。"]);
+    expect(result.narrative).toBe("故事先繼續一段。");
+  });
+  it("uses structured choices when present and leaves ordinary narrative intact", () => {
+    expect(extractMainlineChoices("你走進房間。", ["開門", "等待"])).toEqual({ narrative: "你走進房間。", choices: ["開門", "等待"] });
+  });
+});
 describe("confirmed mainline API turn", () => {
   it("sends script, action, values and world book only when explicitly called", async () => {
     const fetchMock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {

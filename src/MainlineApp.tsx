@@ -75,12 +75,15 @@ function status(script: Script, save?: Save) {
 function clamp(n: number, min: number, max: number) { return Math.max(min, Math.min(max, n)); }
 function cleanChangeRecord(input: Record<string, number>, allowed: Set<string>) { return Object.fromEntries(Object.entries(input).filter(([id, n]) => allowed.has(id) && Number.isFinite(n))); }
 
-export function MainlineApp({ workId, title, owner, close, openSettings }: { workId: string; title: string; owner: string; close: () => void; openSettings: () => void }) {
+export function MainlineApp({ workId, title, owner, close, openSettings, quickPlay = false }: { workId: string; title: string; owner: string; close: () => void; openSettings: () => void; quickPlay?: boolean }) {
   const social = useSocial();
   const [scripts, setScripts] = useState<Script[]>(() => readList(scriptsKey(workId), []));
   const [saves, setSaves] = useState<Record<string, Save>>(() => readList(savesKey(workId), {}));
-  const [page, setPage] = useState<Page>("library");
-  const [selectedId, setSelectedId] = useState("");
+  const quickResume = quickPlay
+    ? [...scripts].filter(s => saves[s.id]?.rounds.length).sort((a, b) => Date.parse(saves[b.id]?.rounds.at(-1)?.at ?? "") - Date.parse(saves[a.id]?.rounds.at(-1)?.at ?? ""))[0]
+    : undefined;
+  const [page, setPage] = useState<Page>(quickResume ? "play" : "library");
+  const [selectedId, setSelectedId] = useState(quickResume?.id ?? "");
   const [draft, setDraft] = useState<Script | null>(null);
   const [section, setSection] = useState("基本資料");
   const [error, setError] = useState("");
@@ -295,14 +298,14 @@ export function MainlineApp({ workId, title, owner, close, openSettings }: { wor
     </>}
     {page === "play" && current && <>
       {top(current.name, () => setPage("library"))}
-      <div className="ml-play-meta"><span>第 {roundCount+1} 回合</span><div className="ml-play-actions"><button onClick={()=>setPage("records")}>紀錄與收藏</button><button onClick={()=>{setStatusTab("角色狀態");setSaveNotice("");setPage("status");}}>角色／數值／存檔</button><button className={choicesOpen ? "active" : ""} onClick={()=>setChoicesOpen(v=>!v)}>劇情選項{selectedChoices.length ? ` · ${selectedChoices.length}` : ""}</button></div></div>
+      <div className="ml-play-meta"><span>第 {roundCount+1} 回合</span><div className="ml-play-actions"><button onClick={()=>setPage("records")}>紀錄與收藏</button><button onClick={()=>{setStatusTab("角色狀態");setSaveNotice("");setPage("status");}}>角色／數值／存檔</button></div></div>
       {choicesOpen && <section className="ml-choice-panel"><header><strong>選擇接下來的行動（可複選）</strong><button onClick={()=>setChoicesOpen(false)} aria-label="關閉選項"><X size={16}/></button></header>{(currentSave?.rounds.at(-1)?.choices ?? []).length ? <div className="ml-choice-list">{currentSave!.rounds.at(-1)!.choices!.map((choice,index)=><label key={`${index}-${choice}`} className={selectedChoices.includes(choice)?"selected":""}><input type="checkbox" checked={selectedChoices.includes(choice)} onChange={()=>setSelectedChoices(old=>old.includes(choice)?old.filter(x=>x!==choice):[...old,choice])}/><span><b>{index+1}.</b> {choice}</span></label>)}</div> : <p className="ml-hint">目前這份舊存檔沒有獨立選項；生成下一回合後，AI 會提供可點選的選項。</p>}<footer><span>已選 {selectedChoices.length} 項</span><button className="ml-secondary" onClick={()=>setChoicesOpen(false)}>完成選擇</button></footer></section>}
       <div className="ml-play-scroll">
         {!currentSave?.rounds.length && <div className="ml-empty">尚未生成序章。返回劇本庫，確認設定後開始。</div>}
         {currentSave?.rounds.map(r=><article className="ml-round" key={r.at}><header><b>{r.round === "序章" ? "序章" : `第 ${r.round} 回合`}</b><button aria-label={r.favorite?"取消收藏":"收藏回合"} onClick={()=>toggleFavorite(r)}><Heart size={16} fill={r.favorite?"currentColor":"none"}/></button></header>{typeof r.round === "number" && <p className="ml-action"><b>玩家行動：</b>{r.action}</p>}<p className="ml-narrative">{r.narrative}</p></article>)}
       </div>
       {error && <p className="ml-error" role="alert">{error}</p>}
-      <div className="ml-compose"><button className={`ml-dm-trigger ${((dmNextScriptId === current.id && dmNext) || currentSave?.dmMemory) ? "has-note" : ""}`} onClick={openDm} aria-label="DM 劇情修正"><span>DM</span><small>{dmNextScriptId === current.id && dmNext ? "本回合" : currentSave?.dmMemory ? "記憶中" : "修正"}</small></button><textarea value={action} onChange={e=>setAction(e.target.value)} placeholder={selectedChoices.length?"可補充說明，或直接送出已選選項…":"描述你的行動，或從劇情選項中選擇……"} rows={2}/><button className="ml-primary" disabled={busy||(!action.trim()&&!selectedChoices.length)} onClick={()=>void applyAI(false)}>{busy?<Loader2 className="ml-spin" size={16}/>:"送出行動"}</button></div>
+      <div className="ml-compose-area"><button className={`ml-options-trigger ${choicesOpen ? "active" : ""}`} onClick={()=>setChoicesOpen(v=>!v)}>劇情選項{selectedChoices.length ? ` · 已選 ${selectedChoices.length}` : ""}</button><div className="ml-compose"><button className={`ml-dm-trigger ${((dmNextScriptId === current.id && dmNext) || currentSave?.dmMemory) ? "has-note" : ""}`} onClick={openDm} aria-label="DM 劇情修正"><span>DM</span><small>{dmNextScriptId === current.id && dmNext ? "本回合" : currentSave?.dmMemory ? "記憶中" : "修正"}</small></button><textarea value={action} onChange={e=>setAction(e.target.value)} placeholder={selectedChoices.length?"可補充說明，或直接送出已選選項…":"描述你的行動，或從劇情選項中選擇……"} rows={2}/><button className="ml-primary" disabled={busy||(!action.trim()&&!selectedChoices.length)} onClick={()=>void applyAI(false)}>{busy?<Loader2 className="ml-spin" size={16}/>:"送出行動"}</button></div></div>
       <div className="ml-values">{current.stats.map(st=><span key={st.id}>{st.name || "數值"} {currentSave?.stats[st.id] ?? st.initial}</span>)}{current.characters.map(c=><span key={c.id}>{c.name || "角色"} 好感 {currentSave?.affinities[c.id] ?? c.initialAffinity}</span>)}</div>
     </>}
     {page === "status" && current && <>
