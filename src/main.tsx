@@ -419,6 +419,7 @@ function Studio() {
                 <Phone
                   key={`${work.id}-${phoneKey}`}
                   work={work}
+                  frameless
                   creator
                   onEdit={edit}
                   onAdd={add}
@@ -766,6 +767,7 @@ function Studio() {
           <Phone
             key={preview.id + preview.updatedAt}
             work={preview}
+            frameless
             runtime={runtime}
             onRuntime={setRuntime}
           />

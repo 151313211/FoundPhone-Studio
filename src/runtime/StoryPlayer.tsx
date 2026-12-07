@@ -35,7 +35,7 @@ function StoryPlayer() {
   return (
     <main className="story-runtime">
       {work ? (
-        <Phone work={work} />
+        <Phone work={work} frameless />
       ) : (
         <p role="status">{error || "正在開啟手機…"}</p>
       )}
