@@ -99,3 +99,7 @@
 .ml-speech-block>header .ml-speech-voice{display:inline-flex;align-items:center;gap:4px;margin-left:auto;padding:4px 7px;border:1px solid #e6deed;border-radius:999px;background:#ffffffa8;color:#81768d;font-size:9px}
 .ml-speech-block>header .ml-speech-voice:disabled{opacity:.65;cursor:not-allowed}
 .ml-speech-block>p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Keep long story turns at their natural height; translucent cards must not show text through. */
+.ml-play-scroll{flex:1 1 0;min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
+.ml-play-scroll>.ml-round{flex:0 0 auto;background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(250,248,252,.96))}
