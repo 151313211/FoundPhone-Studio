@@ -178,6 +178,7 @@ export async function requestChatReply(
     personas: Record<string, { 资料: string; 回复语言: string }>;
     history: { author: string; body: string; own: boolean }[];
     log: string;
+    mainlineTranscript?: string;
     worldBook?: string;
   },
   signal?: AbortSignal,
@@ -198,6 +199,7 @@ export async function requestChatReply(
           角色资料: ctx.personas,
           最近聊天记录: ctx.history.slice(-20),
           主线与玩家互动记录: ctx.log,
+          linkedAppMessages: ctx.mainlineTranscript,
         }),
       },
     ],
@@ -214,6 +216,8 @@ export async function requestChatReply(
   return r.data.replies.map((x: { author?: string; body: string }) => ({ author: x.author ?? "", body: x.body }));
 }
 
+const mainlineApps = ["wechat", "qq", "weibo", "douyin", "bilibili"] as const;
+export type MainlineMessage = { characterId: string; app: typeof mainlineApps[number]; body: string };
 /** A confirmed mainline turn; this endpoint is never called by opening the library or editing drafts. */
 export async function requestMainlineTurn(
   e: Endpoint,
@@ -223,27 +227,30 @@ export async function requestMainlineTurn(
     previousRounds: { round: number | string; action: string; narrative: string }[];
     currentStats: Record<string, number>;
     currentAffinities: Record<string, number>;
+    linkedMessages?: { app: string; thread: string; author: string; body: string; own: boolean }[];
     worldBook?: string;
   },
   signal?: AbortSignal,
-): Promise<{ narrative: string; statChanges: Record<string, number>; affinityChanges: Record<string, number> }> {
+): Promise<{ narrative: string; statChanges: Record<string, number>; affinityChanges: Record<string, number>; messages: MainlineMessage[] }> {
   const raw = await complete(e, [
     {
       role: "system",
-      content: `你是互動文字主線主持人，請全程使用繁體中文，尊重玩家劇本、人物設定與互動邊界。只補充劇本尚未設定的內容，不要覆蓋已填資料。根據玩家行動自然推進故事，不替玩家決定行動。只輸出 JSON：{"narrative":"劇情回覆","statChanges":{"數值ID":數字增減量},"affinityChanges":{"角色ID":數字增減量}}。沒有變化的項目可留空。數值變化必須是有限數字。${ctx.worldBook ? `\n\n【玩家匯入的世界書／劇情約束】\n${ctx.worldBook}` : ""}`,
+      content: `你是互動文字主線主持人，請全程使用繁體中文，尊重玩家劇本、人物設定與互動邊界。只補充劇本尚未設定的內容，不要覆蓋已填資料。根據玩家行動與同一存檔的 App 聊天自然推進故事，不替玩家決定行動。角色的社群訊息請放進 messages 陣列，僅可選擇 wechat、qq、weibo、douyin、bilibili；不得讓中國角色使用海外 App。只輸出 JSON：{"narrative":"劇情回覆","statChanges":{"數值ID":數字增減量},"affinityChanges":{"角色ID":數字增減量},"messages":[{"characterId":"攻略角色ID","app":"wechat","body":"角色訊息"}]}。沒有數值變化或沒有角色訊息時回傳空物件／空陣列。數值變化必須是有限數字；只可使用劇本中已存在的角色 ID 和數值 ID。${ctx.worldBook ? `\n\n【玩家匯入的世界書／劇情約束】\n${ctx.worldBook}` : ""}`, 
     },
     {
       role: "user",
-      content: JSON.stringify({劇本: ctx.script, 玩家行動: ctx.action, 前幾回合: ctx.previousRounds.slice(-8), 目前通用數值: ctx.currentStats, 目前好感度: ctx.currentAffinities}),
+      content: JSON.stringify({劇本: ctx.script, 玩家行動: ctx.action, 前幾回合: ctx.previousRounds.slice(-8), 目前通用數值: ctx.currentStats, 目前好感度: ctx.currentAffinities, 同一存檔App聊天: ctx.linkedMessages?.slice(-40) ?? []}),
     },
   ], signal);
   const parsed = z.object({
     narrative: z.string().trim().min(1).max(20_000),
     statChanges: z.record(z.string().max(80), z.number().finite()).default({}),
     affinityChanges: z.record(z.string().max(80), z.number().finite()).default({}),
+    messages: z.array(z.object({ characterId: z.string().max(80), app: z.string().max(40), body: z.string().trim().min(1).max(2000) })).max(12).default([]),
   }).safeParse(json(raw));
   if (!parsed.success) throw Error("主線 API 回傳格式無效；請確認模型能依 JSON 格式回覆");
-  return parsed.data;
+  const messages = parsed.data.messages.filter((m): m is MainlineMessage => (mainlineApps as readonly string[]).includes(m.app));
+  return { ...parsed.data, messages };
 }
 
 /** Describes a sticker image (meaning + emotion) with the 讯息 API, OpenAI-style image_url. */

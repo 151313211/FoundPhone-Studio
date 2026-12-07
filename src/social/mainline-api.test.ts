@@ -17,7 +17,7 @@ describe("confirmed mainline API turn", () => {
       currentStats: { focus: 0 }, currentAffinities: { npcA: 0 }, worldBook: "世界書規則",
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(result).toEqual({ narrative: "你推開門，走廊安靜無聲。", statChanges: { focus: 2 }, affinityChanges: { npcA: 1 } });
+    expect(result).toEqual({ narrative: "你推開門，走廊安靜無聲。", statChanges: { focus: 2 }, affinityChanges: { npcA: 1 }, messages: [] });
   });
   it("rejects malformed AI output instead of treating it as a successful turn", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: "不是 JSON" } }] }), { status: 200 })));

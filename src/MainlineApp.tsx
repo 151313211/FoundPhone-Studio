@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, BookOpen, Check, ChevronRight, Heart, Loader2, Plus, Search, Settings, Trash2, X } from "lucide-react";
 import { loadAi, storyEndpoint, requestMainlineTurn } from "./social/api";
 import { worldBookPrompt } from "./social/worldbook";
+import { useSocial } from "./social/context";
 import "./mainline.css";
 
 type Character = { id: string; name: string; intro: string; personality: string; relation: string; boundaries: string; initialAffinity: number; min: number; max: number; note: string };
@@ -9,7 +10,7 @@ type Stat = { id: string; name: string; initial: number; min: number; max: numbe
 type Script = { id: string; name: string; tagline: string; world: string; opening: string; extra: string; player: { name: string; identity: string; personality: string; background: string }; characters: Character[]; stats: Stat[]; updatedAt: number };
 type Round = { round: number | "序章"; action: string; narrative: string; at: string; statChanges: Record<string, number>; affinityChanges: Record<string, number>; favorite: boolean };
 type Save = { scriptId: string; startedAt: string; rounds: Round[]; stats: Record<string, number>; affinities: Record<string, number>; };
-type Page = "library" | "editor" | "confirm" | "play" | "records" | "round";
+type Page = "library" | "editor" | "confirm" | "play" | "records" | "round" | "status";
 const freshId = () => crypto.randomUUID();
 const scriptsKey = (workId: string) => `foundphone-mainline-scripts-v1:${workId}`;
 const savesKey = (workId: string) => `foundphone-mainline-saves-v1:${workId}`;
@@ -75,6 +76,7 @@ function clamp(n: number, min: number, max: number) { return Math.max(min, Math.
 function cleanChangeRecord(input: Record<string, number>, allowed: Set<string>) { return Object.fromEntries(Object.entries(input).filter(([id, n]) => allowed.has(id) && Number.isFinite(n))); }
 
 export function MainlineApp({ workId, title, owner, close, openSettings }: { workId: string; title: string; owner: string; close: () => void; openSettings: () => void }) {
+  const social = useSocial();
   const [scripts, setScripts] = useState<Script[]>(() => readList(scriptsKey(workId), []));
   const [saves, setSaves] = useState<Record<string, Save>>(() => readList(savesKey(workId), {}));
   const [page, setPage] = useState<Page>("library");
@@ -87,6 +89,8 @@ export function MainlineApp({ workId, title, owner, close, openSettings }: { wor
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "favorites">("all");
   const [selectedRound, setSelectedRound] = useState<Round | null>(null);
+  const [statusTab, setStatusTab] = useState("角色狀態");
+  const [saveNotice, setSaveNotice] = useState("");
   useEffect(() => { try { localStorage.setItem(scriptsKey(workId), JSON.stringify(scripts)); } catch { setError("劇本儲存空間不足；請先匯出或清理內容。"); } }, [scripts, workId]);
   useEffect(() => { try { localStorage.setItem(savesKey(workId), JSON.stringify(saves)); } catch { setError("遊玩存檔儲存失敗；目前頁面內容仍保留。"); } }, [saves, workId]);
   const current = scripts.find(s => s.id === selectedId) ?? null;
@@ -118,6 +122,7 @@ export function MainlineApp({ workId, title, owner, close, openSettings }: { wor
         previousRounds: before.rounds.map(r => ({ round: r.round, action: r.action, narrative: r.narrative })),
         currentStats: before.stats,
         currentAffinities: before.affinities,
+        linkedMessages: social?.state.chats.filter(c => c.mainlineId === current.id).slice(-40).map(c => ({app:c.app,thread:c.thread,author:c.author,body:c.body,own:c.own})) ?? [],
         worldBook: worldBookPrompt(workId),
       });
       const statChanges = cleanChangeRecord(result.statChanges, new Set(current.stats.map(s => s.id)));
@@ -136,6 +141,7 @@ export function MainlineApp({ workId, title, owner, close, openSettings }: { wor
       for (const c of current.characters) if (affinityChanges[c.id] !== undefined) next.affinities[c.id] = clamp((next.affinities[c.id] ?? c.initialAffinity) + affinityChanges[c.id], c.min, c.max);
       next.rounds.push(round);
       setSaves(old => ({ ...old, [current.id]: next }));
+      social?.syncMainlineMessages(current.id, current.name, round.at, current.characters, result.messages);
       setAction(""); setPage("play");
     } catch (e) { setError(e instanceof Error ? e.message : "生成失敗；草稿和存檔未被清除，可稍後重試。"); }
     finally { setBusy(false); }
@@ -153,6 +159,17 @@ export function MainlineApp({ workId, title, owner, close, openSettings }: { wor
     const q = query.trim().toLocaleLowerCase();
     return currentSave.rounds.filter(r => (filter !== "favorites" || r.favorite) && (!q || `${r.round} ${r.action} ${r.narrative}`.toLocaleLowerCase().includes(q)));
   }, [currentSave, query, filter]);
+  const saveNow = () => {
+    if (!current || !currentSave) return;
+    try { localStorage.setItem(savesKey(workId), JSON.stringify(saves)); setSaveNotice("進度已保存到此裝置。"); }
+    catch { setSaveNotice("保存失敗，請檢查此瀏覽器的儲存空間。"); }
+  };
+  const exportSave = () => {
+    if (!current || !currentSave) return;
+    const payload = { version: 1, script: current, save: currentSave, appMessages: social?.state.chats.filter(c => c.mainlineId === current.id) ?? [] };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+    const a = document.createElement("a"); a.href = url; a.download = `${current.name || "主線存檔"}.json`; a.click(); URL.revokeObjectURL(url);
+  };
   const input = (label: string, value: string, set: (v: string) => void, placeholder = "", long = false) => <label className="ml-field"><span>{label}</span>{long ? <textarea rows={3} value={value} placeholder={placeholder} onChange={e => set(e.target.value)} /> : <input value={value} placeholder={placeholder} onChange={e => set(e.target.value)} />}</label>;
   const top = (label: string, back: () => void) => <header className="ml-top"><button onClick={back} aria-label="返回"><ArrowLeft size={18}/></button><strong>{label}</strong><button onClick={close} aria-label="關閉主線"><X size={19}/></button></header>;
   return <div className="mainline-app">
@@ -224,7 +241,7 @@ export function MainlineApp({ workId, title, owner, close, openSettings }: { wor
     </>}
     {page === "play" && current && <>
       {top(current.name, () => setPage("library"))}
-      <div className="ml-play-meta"><span>第 {roundCount+1} 回合</span><button onClick={()=>setPage("records")}>紀錄與收藏</button></div>
+      <div className="ml-play-meta"><span>第 {roundCount+1} 回合</span><div className="ml-play-actions"><button onClick={()=>setPage("records")}>紀錄與收藏</button><button onClick={()=>{setStatusTab("角色狀態");setSaveNotice("");setPage("status");}}>角色／數值／存檔</button></div></div>
       <div className="ml-play-scroll">
         {!currentSave?.rounds.length && <div className="ml-empty">尚未生成序章。返回劇本庫，確認設定後開始。</div>}
         {currentSave?.rounds.map(r=><article className="ml-round" key={r.at}><header><b>{r.round === "序章" ? "序章" : `第 ${r.round} 回合`}</b><button aria-label={r.favorite?"取消收藏":"收藏回合"} onClick={()=>toggleFavorite(r)}><Heart size={16} fill={r.favorite?"currentColor":"none"}/></button></header>{typeof r.round === "number" && <p className="ml-action"><b>玩家行動：</b>{r.action}</p>}<p className="ml-narrative">{r.narrative}</p></article>)}
@@ -233,7 +250,25 @@ export function MainlineApp({ workId, title, owner, close, openSettings }: { wor
       <div className="ml-compose"><textarea value={action} onChange={e=>setAction(e.target.value)} placeholder="描述你的行動……" rows={2}/><button className="ml-primary" disabled={busy||!action.trim()} onClick={()=>void applyAI(false)}>{busy?<Loader2 className="ml-spin" size={16}/>:"送出行動"}</button></div>
       <div className="ml-values">{current.stats.map(st=><span key={st.id}>{st.name || "數值"} {currentSave?.stats[st.id] ?? st.initial}</span>)}{current.characters.map(c=><span key={c.id}>{c.name || "角色"} 好感 {currentSave?.affinities[c.id] ?? c.initialAffinity}</span>)}</div>
     </>}
-    {page === "records" && current && <>
+    {page === "status" && current && <>
+      {top("角色・數值・存檔", () => setPage("play"))}
+      <div className="ml-tabs">{["角色狀態", "數值", "存檔"].map(t=><button key={t} className={statusTab===t?"active":""} onClick={()=>setStatusTab(t)}>{t}</button>)}</div>
+      {statusTab === "角色狀態" && <>
+        <div className="ml-note">目前主線：{current.name} · {status(current,currentSave)}</div>
+        {!current.characters.length && <div className="ml-empty">這本劇本還沒有攻略角色設定。</div>}
+        {current.characters.map(c=>{const value=currentSave?.affinities[c.id]??c.initialAffinity;return <article className="ml-card ml-character-status" key={c.id}><div className="ml-card-head"><div><strong>{c.name||"未命名角色"}</strong><small>{c.relation||"關係未設定"}</small></div><span className="ml-status">好感 {value}</span></div><div className="ml-meter"><i style={{width:`${clamp((value-c.min)/Math.max(1,c.max-c.min)*100,0,100)}%`}}/></div>{c.intro&&<p>{c.intro}</p>}{c.note&&<small>關係備註：{c.note}</small>}{c.boundaries&&<small>互動限制：{c.boundaries}</small>}</article>;})}
+      </>}
+      {statusTab === "數值" && <>
+        {!current.stats.length && <div className="ml-empty">這本劇本還沒有通用數值設定。</div>}
+        {current.stats.map(st=>{const value=currentSave?.stats[st.id]??st.initial;return <article className="ml-card ml-stat-status" key={st.id}><div className="ml-card-head"><strong>{st.name||"未命名數值"}</strong><span className="ml-status">{value} / {st.max}</span></div><div className="ml-meter"><i style={{width:`${clamp((value-st.min)/Math.max(1,st.max-st.min)*100,0,100)}%`}}/></div><small>初始 {st.initial} · 範圍 {st.min} 至 {st.max}{st.description?` · ${st.description}`:""}</small></article>;})}
+        <p className="ml-hint">目前數值由主線 AI 回合更新；這裡是檢視頁，不提供手動改值。</p>
+      </>}
+      {statusTab === "存檔" && <>
+        <article className="ml-review"><h2>{current.name}</h2><p>此主線存檔與其他劇本分開保存於目前瀏覽器。</p><dl><dt>進度</dt><dd>{currentSave?.rounds.length?status(current,currentSave):"尚未開始"}</dd><dt>回合數</dt><dd>{currentSave?.rounds.length ?? 0}（含序章）</dd><dt>最近保存</dt><dd>{currentSave?.rounds.at(-1)?.at ? new Date(currentSave.rounds.at(-1)!.at).toLocaleString() : currentSave?.startedAt ? new Date(currentSave.startedAt).toLocaleString() : "尚無存檔"}</dd><dt>同步訊息</dt><dd>{social?.state.chats.filter(c=>c.mainlineId===current.id).length ?? 0} 則</dd></dl><div className="ml-save-actions"><button className="ml-primary" onClick={saveNow}>立即保存</button><button className="ml-secondary" onClick={exportSave}>匯出存檔 JSON</button></div>{saveNotice&&<p className="ml-info" role="status">{saveNotice}</p>}</article>
+        <p className="ml-hint">瀏覽器網站資料被清除或更換裝置時，本機自動存檔可能無法保留；需要備份時請匯出 JSON。</p>
+      </>}
+    </>}
+    {page === "records" && current && <> 
       {top("主線紀錄", () => setPage("play"))}
       <div className="ml-search"><Search size={16}/><input aria-label="搜尋劇情紀錄" value={query} onChange={e=>setQuery(e.target.value)} placeholder="搜尋玩家行動與劇情"/><button onClick={()=>setFilter(filter==="all"?"favorites":"all")}>{filter==="all"?"全部":"收藏"}</button></div>
       {!foundRounds.length && <div className="ml-empty">{query ? "找不到符合的回合" : filter === "favorites" ? "還沒有收藏回合" : "尚無劇情紀錄"}</div>}

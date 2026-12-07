@@ -42,6 +42,13 @@ describe("local social simulator", () => {
     // chats surface as items only in native messaging apps
     expect(socialItems(s, app).length).toBe(SOCIAL_APPS[app].native ? 1 : 0);
   });
+  it("links narrative NPC messages to a save and prevents duplicate delivery", () => {
+    const first = addChat(emptySocial(), "wechat", "小林・劇本A", "小林", "你看到了嗎？", T, { own: false, source: "story", mainlineId: "script-a", mainlineKey: "script-a:round-1:0" });
+    const duplicate = addChat(first, "wechat", "小林・劇本A", "小林", "你看到了嗎？", T, { own: false, source: "story", mainlineId: "script-a", mainlineKey: "script-a:round-1:0" });
+    expect(first.chats).toHaveLength(1);
+    expect(duplicate.chats).toHaveLength(1);
+    expect(first.chats[0]).toMatchObject({ mainlineId: "script-a", source: "story", own: false });
+  });
   it("cannot edit or delete NPC content and ignores empty input", () => {
     const r = applyStoryEvents(emptySocial(), [{ id: "e1", app: "weibo", type: "post", author: "阿青", body: "hi" }], ["weibo"], T);
     const id = r.state.posts[0].id;

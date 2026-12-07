@@ -60,6 +60,9 @@ export type SocialChat = {
   source: Source;
   kind: "text" | "sticker";
   sticker?: string;
+  /** Links chat turns to one isolated mainline save when the conversation originated from it. */
+  mainlineId?: string;
+  mainlineKey?: string;
 };
 export type LogEntry = {
   id: string;
@@ -276,11 +279,12 @@ export function addChat(
   author: string,
   body: string,
   time: string,
-  opts: { own?: boolean; source?: Source; sticker?: string } = {},
+  opts: { own?: boolean; source?: Source; sticker?: string; mainlineId?: string; mainlineKey?: string } = {},
 ): SocialState {
   const text = opts.sticker ? clean(body || "[貼圖]", 90) : clean(body);
   const room = clean(thread, 60);
   if (!text || !room) return prev;
+  if (opts.mainlineKey && prev.chats.some(c => c.mainlineKey === opts.mainlineKey)) return prev;
   const own = opts.own ?? true;
   const s = structuredClone(prev);
   s.chats.push({
@@ -294,6 +298,8 @@ export function addChat(
     source: opts.source ?? "player",
     kind: opts.sticker ? "sticker" : "text",
     ...(opts.sticker ? { sticker: opts.sticker } : {}),
+    ...(opts.mainlineId ? { mainlineId: opts.mainlineId } : {}),
+    ...(opts.mainlineKey ? { mainlineKey: opts.mainlineKey } : {}),
   });
   log(s, app, own ? "chat" : "npc-chat", `[${room}] ${author}：${text}`, time);
   return s;

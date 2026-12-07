@@ -28,6 +28,7 @@ import {
   requestStoryEvents,
   storyEndpoint,
   type AiConfig,
+  type MainlineMessage,
 } from "./api";
 /**
  * Bridges the per-save social simulator state (Runtime.social) to the original
@@ -53,6 +54,7 @@ export type SocialApi = {
   /** Resolves true when the message (and AI reply, if configured) was saved. */
   chat: (app: SocialAppId, thread: string, body: string, sticker?: string) => Promise<boolean>;
   createGroup: (app: SocialAppId, name: string, members: string[]) => void;
+  syncMainlineMessages: (mainlineId: string, scriptName: string, roundKey: string, characters: { id: string; name: string }[], messages: MainlineMessage[]) => void;
   /** Story characters known to this app (contacts + senders in its records). */
   contacts: (app: SocialAppId) => string[];
   generating: Record<string, boolean>;
@@ -200,11 +202,13 @@ export function SocialProvider({
         setErrors((x) => ({ ...x, [key]: "這個海外 App 可以自由瀏覽，但目前主線 NPC 不會在此平台互動；請改用微信、QQ、微博、抖音或哔哩哔哩。" }));
         return true;
       }
+      const linkedState = readSocial(runtime().social);
+      const mainlineId = linkedState.chats.find(c => c.app === app && c.thread === thread && c.mainlineId)?.mainlineId;
       const endpoint = chatEndpoint(loadAi());
       if (!endpoint) {
         // Without a messaging API the player's own message is still saved
         // locally; nobody answers, and no reply is invented.
-        set((s) => addChat(s, app, thread, owner, body, time, { sticker }));
+        set((s) => addChat(s, app, thread, owner, body, time, { sticker, mainlineId }));
         setErrors((x) => ({ ...x, [key]: "未配置訊息回覆 API，訊息僅儲存在本地，不會有回覆。可在 設定 → 模擬器設定 → API 設定 配置" }));
         return true;
       }
@@ -212,7 +216,7 @@ export function SocialProvider({
       try {
         const s = readSocial(runtime().social);
         const group = groupOf(s, app, thread);
-        const peer = thread.includes("/") ? thread.split("/").pop()! : thread;
+        const peer = thread.includes("・") ? thread.split("・")[0] : thread.includes("/") ? thread.split("/").pop()! : thread;
         const members = group ? group.members : [peer];
         const history = [
           ...s.chats.filter((c) => c.app === app && c.thread === thread),
@@ -227,14 +231,15 @@ export function SocialProvider({
           personas: personas(app, members),
           history,
           log: logSummary(s),
+          mainlineTranscript: mainlineId ? s.chats.filter(c => c.mainlineId === mainlineId).slice(-40).map(c => `${c.author}：${c.body}`).join("\n") : "",
           worldBook: worldBookPrompt(work.id),
         });
         const replies = acceptReplies(raw, members);
         if (!replies.length) throw Error("API 回覆中沒有有效的角色發言");
         set((s) => {
           const t = runtime().time || work.phone.time;
-          let next = addChat(s, app, thread, owner, body, t, { sticker });
-          for (const r of replies) next = addChat(next, app, thread, r.author, r.body, t, { own: false, source: "story" });
+          let next = addChat(s, app, thread, owner, body, t, { sticker, mainlineId });
+          for (const r of replies) next = addChat(next, app, thread, r.author, r.body, t, { own: false, source: "story", mainlineId });
           return next;
         });
         return true;
@@ -246,6 +251,25 @@ export function SocialProvider({
       }
     },
     createGroup: (app, name, members) => set((s) => createGroup(s, app, name, members, time)),
+    syncMainlineMessages: (mainlineId, scriptName, roundKey, characters, messages) => {
+      if (!enabled || !messages.length) return;
+      set((state) => {
+        let next = state;
+        messages.forEach((m, index) => {
+          if (!npcAllowedApps.has(m.app) || !installed.includes(m.app)) return;
+          const person = characters.find(c => c.id === m.characterId);
+          if (!person?.name.trim()) return;
+          const thread = `${person.name}・${scriptName}`.slice(0, 60);
+          next = addChat(next, m.app, thread, person.name, m.body, runtime().time || work.phone.time, {
+            own: false,
+            source: "story",
+            mainlineId,
+            mainlineKey: `${mainlineId}:${roundKey}:${index}`,
+          });
+        });
+        return next;
+      });
+    },
     contacts: (app) => contactsFor(app),
     generating,
     errors,
