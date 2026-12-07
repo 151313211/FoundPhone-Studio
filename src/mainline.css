@@ -80,3 +80,22 @@
 .mainline-editor-screen>.ml-editor-scroll{flex:1 1 0;min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;padding-bottom:8px}
 .mainline-editor-screen .ml-editor{min-height:min-content;flex:none}
 .mainline-editor-screen>.ml-sticky{position:relative;bottom:auto}
+
+.ml-range-control{display:flex;flex-direction:column;gap:7px;color:#534b64;font-size:12px}
+.ml-range-control>span{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ml-range-control output{min-width:42px;padding:3px 7px;border-radius:999px;background:#f2edf8;color:#785f9b;text-align:center;font-size:11px}
+.ml-range-control input[type="range"]{width:100%;height:24px;margin:0;accent-color:#a781d2;touch-action:pan-x}
+.ml-toggle-control{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #eee6f3;border-radius:13px;background:rgba(255,255,255,.72)}
+.ml-toggle-control input{width:18px;height:18px;accent-color:#a781d2}
+.ml-toggle-control span{display:flex;flex-direction:column;gap:2px}
+.ml-toggle-control b{font-size:12px}
+.ml-toggle-control small{color:#756b89;font-size:10px}
+.ml-narrative{display:flex;flex-direction:column;gap:8px}
+.ml-story-line{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ml-speech-block{padding:10px 11px;border:1px solid rgba(167,137,207,.32);border-radius:14px;background:linear-gradient(145deg,rgba(250,246,255,.92),rgba(255,255,255,.76));box-shadow:0 3px 10px rgba(86,64,120,.06)}
+.ml-speech-block>header{display:flex;align-items:center;gap:7px;margin-bottom:5px}
+.ml-speech-block>header strong{color:#765a9c;font-size:11px}
+.ml-speech-block>header>span{color:#8c8298;font-size:9px}
+.ml-speech-block>header .ml-speech-voice{display:inline-flex;align-items:center;gap:4px;margin-left:auto;padding:4px 7px;border:1px solid #e6deed;border-radius:999px;background:#ffffffa8;color:#81768d;font-size:9px}
+.ml-speech-block>header .ml-speech-voice:disabled{opacity:.65;cursor:not-allowed}
+.ml-speech-block>p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
