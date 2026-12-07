@@ -10,7 +10,7 @@ async function importFixture(page: Page, w: Work) {
     buffer: Buffer.from(JSON.stringify(w)),
   });
   await expect(page.getByRole("status")).toContainText("作品已导入");
-  await page.getByRole("button", { name: "关闭提示" }).click();
+  await page.getByRole("button", { name: "關閉提示" }).click();
 }
 function fixture() {
   const w = createWork("App专项验收");
@@ -66,7 +66,7 @@ function fixture() {
 async function open(phone: ReturnType<Page["locator"]>, name: string) {
   await phone.getByRole("button", { name: "返回桌面", exact: true }).click();
   await phone.getByRole("button", { name: "搜索", exact: true }).click();
-  await phone.getByPlaceholder("App 名称").fill(name);
+  await phone.getByPlaceholder("App 名稱").fill(name);
   await phone.getByRole("button", { name, exact: true }).click();
 }
 test("all 47 app player screens read authored content and trigger independent clues", async ({
@@ -75,9 +75,9 @@ test("all 47 app player screens read authored content and trigger independent cl
   test.setTimeout(180000);
   const w = fixture();
   await importFixture(page, w);
-  await page.getByRole("button", { name: "预览", exact: true }).click();
+  await page.getByRole("button", { name: "預覽", exact: true }).click();
   const phone = page.locator(".preview-overlay .phone-shell");
-  await phone.getByRole("button", { name: "轻触解锁" }).click();
+  await phone.getByRole("button", { name: "輕觸解鎖" }).click();
   const selectors: Record<string, string> = {
     phone: ".call-row",
     contacts: ".catalog-row",
@@ -165,7 +165,7 @@ test("all 47 app player screens read authored content and trigger independent cl
       await phone.locator(".phone-screen").evaluate((el) => el.scrollTop),
     ).toBe(0);
   }
-  await page.getByRole("button", { name: "退出预览" }).click();
+  await page.getByRole("button", { name: "退出預覽" }).click();
 });
 test("system app folders, calendar days and stopwatch are interactive", async ({
   page,
@@ -189,9 +189,9 @@ test("system app folders, calendar days and stopwatch are interactive", async ({
     }),
   ];
   await importFixture(page, w);
-  await page.getByRole("button", { name: "预览", exact: true }).click();
+  await page.getByRole("button", { name: "預覽", exact: true }).click();
   const phone = page.locator(".preview-overlay .phone-shell");
-  await phone.getByRole("button", { name: "轻触解锁" }).click();
+  await phone.getByRole("button", { name: "輕觸解鎖" }).click();
   await open(phone, "备忘录");
   await phone
     .locator(".note-folders button")
@@ -202,7 +202,7 @@ test("system app folders, calendar days and stopwatch are interactive", async ({
   await phone.getByRole("button", { name: "返回", exact: true }).click();
   await expect(phone.locator(".native-notes h1")).toHaveText("私人");
   await open(phone, "相册");
-  await phone.getByRole("button", { name: "相簿", exact: true }).click();
+  await phone.getByRole("button", { name: "相册", exact: true }).click();
   await phone.locator(".album-grid button").first().click();
   await expect(phone.locator(".photo-mosaic button")).toHaveCount(1);
   await open(phone, "日历");
@@ -211,14 +211,14 @@ test("system app folders, calendar days and stopwatch are interactive", async ({
     .filter({ hasText: /^2$/ })
     .click();
   await expect(phone.locator(".calendar-event")).toContainText("二号的约定");
-  await phone.getByRole("button", { name: "下个月" }).click();
+  await phone.getByRole("button", { name: "下個月" }).click();
   await expect(phone.locator(".month-title h2")).toContainText("10 月");
   await open(phone, "时钟");
   await phone.getByRole("button", { name: "秒表", exact: true }).click();
-  await phone.getByRole("button", { name: "开始", exact: true }).click();
+  await phone.getByRole("button", { name: "開始", exact: true }).click();
   await expect(phone.locator(".stopwatch output")).not.toHaveText("00:00");
-  await phone.getByRole("button", { name: "暂停", exact: true }).click();
-  await phone.getByRole("button", { name: "复位", exact: true }).click();
+  await phone.getByRole("button", { name: "暫停", exact: true }).click();
+  await phone.getByRole("button", { name: "復位", exact: true }).click();
   await expect(phone.locator(".stopwatch output")).toHaveText("00:00");
 });
 test("editable commerce metadata persists and renders in player details", async ({
@@ -232,13 +232,13 @@ test("editable commerce metadata persists and renders in player details", async 
   await page.getByLabel("金额", { exact: true }).fill("-42.80");
   await page.getByLabel("交易状态", { exact: true }).fill("交易成功");
   await page.getByLabel("交易单号", { exact: true }).fill("FP-20260901");
-  await page.getByRole("button", { name: "保存内容", exact: true }).click();
+  await page.getByRole("button", { name: "儲存內容", exact: true }).click();
   await expect(phone.locator(".alipay-bill")).toContainText("-42.80");
   await page.getByRole("button", { name: "已保存到本机", exact: true }).click();
   await page.reload();
-  await page.getByRole("button", { name: "预览", exact: true }).click();
+  await page.getByRole("button", { name: "預覽", exact: true }).click();
   const preview = page.locator(".preview-overlay .phone-shell");
-  await preview.getByRole("button", { name: "轻触解锁" }).click();
+  await preview.getByRole("button", { name: "輕觸解鎖" }).click();
   await open(preview, "支付宝");
   await preview.locator(".alipay-bill").click();
   await expect(preview.locator(".item-metadata")).toContainText("FP-20260901");
@@ -277,15 +277,15 @@ test("Discord servers, channels and members use authored groups", async ({
   await importFixture(page, w);
   const phone = page.locator(".phone-stage .phone-shell");
   await open(phone, "Discord");
-  await phone.getByRole("button", { name: "服务器灯塔" }).click();
+  await phone.getByRole("button", { name: "伺服器灯塔" }).click();
   await expect(phone.locator(".discord-message")).toContainText("只在灯塔出现");
-  await phone.getByRole("button", { name: "服务器夜班站" }).click();
+  await phone.getByRole("button", { name: "伺服器夜班站" }).click();
   await phone
     .locator(".discord-channel-tabs button")
     .filter({ hasText: "线索" })
     .click();
   await expect(phone.locator(".discord-message")).toContainText("第二个频道");
-  await phone.getByRole("button", { name: "成员", exact: true }).click();
+  await phone.getByRole("button", { name: "成員", exact: true }).click();
   await expect(phone.locator(".discord-member")).toHaveCount(2);
   await page.screenshot({ path: "outputs/v0.5/discord.png", fullPage: true });
 });
@@ -322,7 +322,7 @@ test("standalone player restores reminders, bookmarks and uploaded audio positio
   );
   await page.goto("/player-runtime/player.html");
   const phone = page.locator(".phone-shell");
-  await phone.getByRole("button", { name: "轻触解锁" }).click();
+  await phone.getByRole("button", { name: "輕觸解鎖" }).click();
   await open(phone, "提醒事项");
   await phone.getByRole("checkbox", { name: "完成提醒事项的线索" }).click();
   await phone
@@ -372,7 +372,7 @@ test("standalone player restores reminders, bookmarks and uploaded audio positio
     )
     .toBeGreaterThan(0.4);
   await page.reload();
-  await phone.getByRole("button", { name: "轻触解锁" }).click();
+  await phone.getByRole("button", { name: "輕觸解鎖" }).click();
   await open(phone, "提醒事项");
   await phone
     .locator(".reminder-categories>button")
@@ -413,7 +413,7 @@ test("scheduled call can be answered and ended through authored branches", async
     {
       ...base,
       id: "wait",
-      label: "来电等待",
+      label: "來電等待",
       type: "delay",
       event: "start",
       delayMs: 2000,
@@ -422,7 +422,7 @@ test("scheduled call can be answered and ended through authored branches", async
     {
       ...base,
       id: "answer",
-      label: "接听分支",
+      label: "接聽分支",
       type: "event",
       event: "callAnswered",
       target: "lin",
@@ -431,7 +431,7 @@ test("scheduled call can be answered and ended through authored branches", async
     {
       ...base,
       id: "end",
-      label: "挂断分支",
+      label: "結束通話分支",
       type: "event",
       event: "callEnded",
       target: "lin",
@@ -439,15 +439,15 @@ test("scheduled call can be answered and ended through authored branches", async
     },
   ];
   await importFixture(page, w);
-  await page.getByRole("button", { name: "预览", exact: true }).click();
+  await page.getByRole("button", { name: "預覽", exact: true }).click();
   const phone = page.locator(".preview-overlay .phone-shell");
   await expect(phone.locator(".incoming-call-screen")).toBeVisible({
     timeout: 7000,
   });
-  await phone.getByRole("button", { name: "接听", exact: true }).click();
+  await phone.getByRole("button", { name: "接聽", exact: true }).click();
   await expect(phone.locator(".incoming-call-screen")).toContainText("林知夏");
-  await phone.getByRole("button", { name: "挂断", exact: true }).click();
+  await phone.getByRole("button", { name: "結束通話", exact: true }).click();
   await expect(phone.locator(".incoming-call-screen")).toHaveCount(0);
-  await phone.getByRole("button", { name: "轻触解锁" }).click();
+  await phone.getByRole("button", { name: "輕觸解鎖" }).click();
   await expect(page.locator(".preview-overlay")).toContainText("通话结束");
 });

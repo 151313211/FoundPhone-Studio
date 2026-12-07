@@ -54,7 +54,7 @@ export function PhoneSkin(p: Props) {
         <h1>{tab}</h1>
         {tab === "拨号键盘" ? (
           <div className="dialer">
-            <output>{digits || "输入号码"}</output>
+            <output>{digits || "輸入號碼"}</output>
             <div>
               {["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"].map(
                 (k) => (
@@ -83,7 +83,7 @@ export function PhoneSkin(p: Props) {
             <button
               className="dial-call"
               disabled={!digits}
-              aria-label="模拟拨号"
+              aria-label="模擬撥號"
               onClick={() => {
                 setCall(digits);
                 const i = items.find((i) => meta(i, "number") === digits);
@@ -93,7 +93,7 @@ export function PhoneSkin(p: Props) {
               <Phone size={24} />
             </button>
             <button onClick={() => setDigits((s) => s.slice(0, -1))}>
-              删除
+              刪除
             </button>
           </div>
         ) : (
@@ -128,11 +128,11 @@ export function PhoneSkin(p: Props) {
       />
       {call && (
         <div className="virtual-call">
-          <small>虚拟通话</small>
+          <small>虛擬通話</small>
           <Avatar name={call} />
           <h2>{call}</h2>
-          <p>这是作品内的通话模拟</p>
-          <button aria-label="挂断" onClick={() => setCall("")}>
+          <p>這是作品內的通話模擬</p>
+          <button aria-label="結束通話" onClick={() => setCall("")}>
             <Phone />
           </button>
         </div>
@@ -146,7 +146,7 @@ export function ContactsSkin(p: Props) {
     <div className="catalog-skin native-contacts">
       <Header p={p} />
       <div className="catalog-scroll">
-        <h1>通讯录</h1>
+        <h1>通訊錄</h1>
         <SearchBox value={q} set={setQ} />
         <button
           className="contact-self"
@@ -205,7 +205,7 @@ export function PhotosSkin(p: Props) {
                 />
                 <strong>{g}</strong>
                 <small>
-                  {items.filter((i) => (i.folder || "未分类") === g).length} 项
+                  {items.filter((i) => (i.folder || "未分类") === g).length} 項
                 </small>
               </button>
             ))}
@@ -216,7 +216,7 @@ export function PhotosSkin(p: Props) {
             <div className="photo-mosaic">
               {list.map((i) => (
                 <button
-                  aria-label={`查看${i.title}`}
+                  aria-label={`檢視${i.title}`}
                   key={i.id}
                   onClick={() => p.onItem(i)}
                 >
@@ -225,7 +225,7 @@ export function PhotosSkin(p: Props) {
                 </button>
               ))}
             </div>
-            <p className="media-count">{list.length} 个项目</p>
+            <p className="media-count">{list.length} 個專案</p>
           </>
         )}
         <Empty items={list} />
@@ -253,11 +253,11 @@ export function CameraSkin(p: Props) {
     <div className="catalog-skin native-camera">
       <Header p={p} />
       <div className="camera-top">
-        <span>闪光灯关闭</span>
+        <span>閃光燈關閉</span>
         <span>{mode === "视频" ? "HD · 30" : "4:3"}</span>
       </div>
       <div className="camera-view">
-        {frame ? <Media item={frame} /> : <p>未设置取景画面</p>}
+        {frame ? <Media item={frame} /> : <p>未設定取景畫面</p>}
         <div className="camera-grid" />
       </div>
       <div className="camera-mode">
@@ -276,7 +276,7 @@ export function CameraSkin(p: Props) {
       </div>
       <div className="camera-controls">
         <button
-          aria-label="查看上一画面"
+          aria-label="檢視上一畫面"
           disabled={!frames.length}
           onClick={() => setIndex((i) => (i + 1) % frames.length)}
         >
@@ -284,21 +284,21 @@ export function CameraSkin(p: Props) {
         </button>
         <button
           className="camera-shutter"
-          aria-label={p.creator ? "编辑拍摄画面" : "查看拍摄内容"}
+          aria-label={p.creator ? "編輯拍攝畫面" : "檢視拍攝內容"}
           disabled={!p.creator && !frame}
           onClick={() => (p.creator ? p.onAdd() : frame && p.onItem(frame))}
         >
           <span />
         </button>
         <button
-          aria-label="切换取景画面"
+          aria-label="切換取景畫面"
           disabled={frames.length < 2}
           onClick={() => setIndex((i) => i + 1)}
         >
           <Camera size={24} />
         </button>
       </div>
-      <small className="camera-caption">作者设置的虚构取景内容</small>
+      <small className="camera-caption">作者設定的虛構取景內容</small>
     </div>
   );
 }
@@ -332,15 +332,15 @@ export function SafariSkin(p: Props) {
             </button>
           ))}
         </div>
-        <Empty items={items} label="没有匹配的虚构网页" />
+        <Empty items={items} label="沒有匹配的虛構網頁" />
       </div>
       <label className="safari-address">
         <LockKeyhole size={13} />
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="搜索或输入虚构网址"
-          aria-label="地址栏"
+          placeholder="搜尋或輸入虛構網址"
+          aria-label="位址列"
           onKeyDown={(e) => {
             if (e.key === "Enter" && items[0]) p.onItem(items[0]);
           }}
@@ -368,9 +368,9 @@ export function NotesSkin(p: Props) {
       <div className="catalog-scroll">
         <button className="notes-back" onClick={() => setFolder(null)}>
           <Folder size={17} />
-          文件夹
+          資料夾
         </button>
-        <h1>{folder || "所有备忘录"}</h1>
+        <h1>{folder || "所有備忘錄"}</h1>
         <SearchBox value={q} set={setQ} />
         {!folder && (
           <div className="note-folders">
@@ -393,7 +393,7 @@ export function NotesSkin(p: Props) {
               </strong>
               <p>
                 <time>{i.time.slice(5, 10)}</time>{" "}
-                {i.password ? "已锁定的备忘录" : i.body.split("\n")[0]}
+                {i.password ? "已鎖定的備忘錄" : i.body.split("\n")[0]}
               </p>
               <small>{i.folder}</small>
             </button>
@@ -402,8 +402,8 @@ export function NotesSkin(p: Props) {
         <Empty items={list} />
       </div>
       <div className="notes-footer">
-        <span>{list.length} 则备忘录</span>
-        <Add p={p} label="新建备忘录" />
+        <span>{list.length} 則備忘錄</span>
+        <Add p={p} label="新建備忘錄" />
       </div>
     </div>
   );
@@ -429,13 +429,13 @@ export function CalendarSkin(p: Props) {
       <Header p={p} />
       <div className="catalog-scroll">
         <div className="month-title">
-          <button aria-label="上个月" onClick={() => move(-1)}>
+          <button aria-label="上個月" onClick={() => move(-1)}>
             <ChevronLeft />
           </button>
           <h2>
             {year} 年 {month + 1} 月
           </h2>
-          <button aria-label="下个月" onClick={() => move(1)}>
+          <button aria-label="下個月" onClick={() => move(1)}>
             <ChevronRight />
           </button>
         </div>
@@ -477,8 +477,8 @@ export function CalendarSkin(p: Props) {
             </div>
           </button>
         ))}
-        <Empty items={list} label="当天没有日程" />
-        <Add p={p} label="添加日程" />
+        <Empty items={list} label="當天沒有日程" />
+        <Add p={p} label="新增日程" />
       </div>
     </div>
   );
@@ -527,8 +527,8 @@ export function MailSkin(p: Props) {
         <Empty items={list} />
       </div>
       <footer className="mail-footer">
-        <span>{list.length} 封邮件</span>
-        <Add p={p} label="写邮件" />
+        <span>{list.length} 封郵件</span>
+        <Add p={p} label="寫郵件" />
       </footer>
     </div>
   );
@@ -561,10 +561,10 @@ export function ClockSkin(p: Props) {
                   setRunning(false);
                 }}
               >
-                复位
+                復位
               </button>
               <button onClick={() => setRunning(!running)}>
-                {running ? "暂停" : "开始"}
+                {running ? "暫停" : "開始"}
               </button>
             </div>
           </div>
@@ -580,7 +580,7 @@ export function ClockSkin(p: Props) {
               {tab === "闹钟" ? (
                 <button
                   role="switch"
-                  aria-label={`闹钟${i.title}`}
+                  aria-label={`鬧鐘${i.title}`}
                   aria-checked={enabled.includes(i.id)}
                   className={`native-switch ${enabled.includes(i.id) ? "on" : ""}`}
                   onClick={() =>
@@ -657,7 +657,7 @@ export function RemindersSkin(p: Props) {
             </button>
           </div>
         ))}
-        <Add p={p} label="新提醒事项" />
+        <Add p={p} label="新提醒事項" />
       </div>
     </div>
   );
@@ -696,7 +696,7 @@ export function FilesSkin(p: Props) {
                   </small>
                 </button>
                 <button
-                  aria-label={`下载${i.title}文本`}
+                  aria-label={`下載${i.title}文本`}
                   onClick={() =>
                     download(
                       new Blob([i.body], { type: "text/plain" }),
@@ -778,7 +778,7 @@ export function MusicSkin(p: Props) {
           {song.kind === "audio" && safeMedia(song.media) ? (
             <AudioPlayer p={p} item={song} />
           ) : (
-            <button onClick={() => p.onItem(song)}>查看歌曲内容</button>
+            <button onClick={() => p.onItem(song)}>檢視歌曲內容</button>
           )}
           <button
             aria-label="下一首"
@@ -814,7 +814,7 @@ function LocationMap({
 }) {
   return (
     <div className={`fiction-map ${find ? "find-map" : ""}`}>
-      <svg viewBox="0 0 300 300" aria-label="原创虚构地图">
+      <svg viewBox="0 0 300 300" aria-label="原創虛構地圖">
         <rect width="300" height="300" fill="#e4e5d8" />
         {[35, 100, 190, 260].map((n) => (
           <path
@@ -835,7 +835,7 @@ function LocationMap({
       {items.map((i, n) => (
         <button
           key={i.id}
-          aria-label={`地图位置${i.title}`}
+          aria-label={`地圖位置${i.title}`}
           className="map-pin"
           style={{
             left: `${Math.max(5, Math.min(90, Number(meta(i, "x", String(20 + ((n * 17) % 65))))))}%`,
@@ -856,7 +856,7 @@ export function MapsSkin(p: Props) {
       <Header p={p} />
       <LocationMap items={items} onItem={p.onItem} />
       <div className="map-sheet">
-        <SearchBox value={q} set={setQ} placeholder="搜索虚构地点" />
+        <SearchBox value={q} set={setQ} placeholder="搜尋虛構地點" />
         <div className="map-places">
           {items.map((i) => (
             <Row key={i.id} item={i} onItem={p.onItem} leading={<MapPin />} />
@@ -874,7 +874,7 @@ export function WalletSkin(p: Props) {
     <div className="catalog-skin native-wallet">
       <Header p={p} />
       <div className="catalog-scroll">
-        <h1>钱包</h1>
+        <h1>錢包</h1>
         <div className="wallet-stack">
           {cards.map((i, n) => (
             <button
@@ -894,7 +894,7 @@ export function WalletSkin(p: Props) {
             </button>
           ))}
         </div>
-        <h4 className="native-section">交易记录</h4>
+        <h4 className="native-section">交易記錄</h4>
         {transactions.map((i) => (
           <Row key={i.id} item={i} onItem={p.onItem} leading={<Wallet />}>
             <strong>{meta(i, "amount")}</strong>

@@ -37,7 +37,7 @@ function StoryPlayer() {
       {work ? (
         <Phone work={work} />
       ) : (
-        <p role="status">{error || "正在打开手机…"}</p>
+        <p role="status">{error || "正在開啟手機…"}</p>
       )}
     </main>
   );

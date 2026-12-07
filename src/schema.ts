@@ -156,6 +156,8 @@ export type Runtime = {
   messages: Record<string, Item[]>;
   time: string;
   trace: string[];
+  /** Local social simulator state for this save (posts, chats, log, unread). */
+  social?: import("./social/model").SocialState;
 };
 export function initialRuntime(w: Work): Runtime {
   return {

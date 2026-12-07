@@ -1,3 +1,4 @@
+import { LocalChatRoom, SocialFeed } from "../social/ui";
 import { AudioPlayer, useTrack } from "../audio";
 import { useSkinState } from "../skinState";
 import {
@@ -51,7 +52,7 @@ function TrackPlayer({
       {item.kind === "audio" && safeMedia(item.media) ? (
         <AudioPlayer p={p} item={item} />
       ) : (
-        <button onClick={() => p.onItem(item)}>查看</button>
+        <button onClick={() => p.onItem(item)}>檢視</button>
       )}
       <button aria-label="下一首" onClick={onNext}>
         <SkipForward size={19} />
@@ -76,17 +77,17 @@ export function SpotifySkin(p: Props) {
             className={tab === "首页" ? "selected" : ""}
             onClick={() => setTab("首页")}
           >
-            音乐
+            音樂
           </button>
           <button
             className={tab === "音乐库" ? "selected" : ""}
             onClick={() => setTab("音乐库")}
           >
-            音乐库
+            音樂庫
           </button>
         </div>
         {tab === "搜索" && <SearchBox value={q} set={setQ} />}
-        <h1>{playlist || (tab === "音乐库" ? "音乐库" : "为你收藏")}</h1>
+        <h1>{playlist || (tab === "音乐库" ? "音樂庫" : "為你收藏")}</h1>
         {!playlist && (
           <div className="spotify-playlists">
             {groupItems(items, "我的音乐").map((g) => (
@@ -99,7 +100,7 @@ export function SpotifySkin(p: Props) {
         )}
         {playlist && (
           <button className="playlist-back" onClick={() => setPlaylist("")}>
-            返回全部音乐
+            返回全部音樂
           </button>
         )}
         <div className="spotify-tracks">
@@ -164,7 +165,7 @@ export function NeteaseSkin(p: Props) {
           <>
             <div className="netease-feature">
               <Music size={44} />
-              <h2>推荐歌单</h2>
+              <h2>推薦歌單</h2>
             </div>
             <div className="netease-shelves">
               {groupItems(items, "我的歌单").map((g) => (
@@ -185,9 +186,9 @@ export function NeteaseSkin(p: Props) {
           <>
             <div className="netease-profile">
               <Avatar name={p.owner ?? "我"} />
-              <h2>{p.owner ?? "我的音乐"}</h2>
+              <h2>{p.owner ?? "我的音樂"}</h2>
             </div>
-            <h3>{folder || "我的歌单"}</h3>
+            <h3>{folder || "我的歌單"}</h3>
           </>
         )}
         {list.map((i, n) => (
@@ -206,7 +207,7 @@ export function NeteaseSkin(p: Props) {
               </div>
             </button>
             <button
-              aria-label={`歌曲详情${i.title}`}
+              aria-label={`歌曲詳情${i.title}`}
               onClick={() => p.onItem(i)}
             >
               <MessageCircle size={18} />
@@ -290,6 +291,12 @@ export function YouTubeSkin(p: Props) {
           ))}
         </div>
         <Empty items={list} />
+        {tab === "订阅" && (
+          <>
+            <SocialFeed app="youtube" />
+            <LocalChatRoom app="youtube" />
+          </>
+        )}
       </div>
       <Tabs
         tabs={["首页", "Shorts", "订阅", "播放列表"]}
@@ -347,6 +354,12 @@ export function BilibiliSkin(p: Props) {
           ))}
         </div>
         <Empty items={list} />
+        {tab === "动态" && (
+          <>
+            <SocialFeed app="bilibili" />
+            <LocalChatRoom app="bilibili" />
+          </>
+        )}
       </div>
       <Tabs
         tabs={["首页", "动态", "历史"]}
@@ -371,13 +384,13 @@ function VerticalVideo({ p, item }: { p: Props; item: Item }) {
           <Avatar name={item.sender} />
         </button>
         <button
-          aria-label={`喜欢${item.title}`}
+          aria-label={`喜歡${item.title}`}
           onClick={() => setLiked(!liked)}
         >
           <Heart size={29} fill={liked ? "#f44368" : "white"} />
           <small>{item.likes + (liked ? 1 : 0)}</small>
         </button>
-        <button aria-label={`评论${item.title}`} onClick={() => p.onItem(item)}>
+        <button aria-label={`評論${item.title}`} onClick={() => p.onItem(item)}>
           <MessageCircle size={29} />
           <small>{item.comments.length}</small>
         </button>
@@ -421,6 +434,12 @@ export function DouyinSkin(p: Props) {
           <VerticalVideo key={i.id} p={p} item={i} />
         ))}
         <Empty items={list} />
+        {tab !== "推荐" && (
+          <>
+            <SocialFeed app="douyin" compose={tab === "我"} />
+            {tab === "我" && <LocalChatRoom app="douyin" />}
+          </>
+        )}
       </div>
       <Tabs
         tabs={["推荐", "关注", "我"]}
@@ -461,6 +480,12 @@ export function TikTokSkin(p: Props) {
           <VerticalVideo key={i.id} p={p} item={i} />
         ))}
         <Empty items={list} />
+        {tab !== "For You" && (
+          <>
+            <SocialFeed app="tiktok" compose={tab === "Profile"} />
+            {tab === "Profile" && <LocalChatRoom app="tiktok" title="Inbox" />}
+          </>
+        )}
       </div>
       <Tabs
         tabs={["For You", "Following", "Profile"]}
@@ -495,7 +520,7 @@ export function NetflixSkin(p: Props) {
               </small>
               <button onClick={() => p.onItem(featured)}>
                 <Play size={16} />
-                播放 / 详情
+                播放 / 詳情
               </button>
               <button
                 onClick={() =>
@@ -511,7 +536,7 @@ export function NetflixSkin(p: Props) {
                 ) : (
                   <Plus size={16} />
                 )}
-                我的片单
+                我的片單
               </button>
             </div>
           </div>

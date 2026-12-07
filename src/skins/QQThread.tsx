@@ -1,3 +1,5 @@
+import { useSocial } from "../social/context";
+import { SocialComposer } from "../social/ui";
 import { useState } from "react";
 import {
   ChevronLeft,
@@ -15,6 +17,7 @@ import { Avatar, Media, meta, type Props } from "./shared";
 import "./qq-detail.css";
 export function QQThread(p: Props) {
   const [panel, setPanel] = useState("");
+  const social = useSocial();
   const messages = p.items.filter(
     (i) => i.title === p.thread && i.folder !== "空间" && i.kind !== "post",
   );
@@ -23,7 +26,7 @@ export function QQThread(p: Props) {
   return (
     <div className="qq-native-thread">
       <header className="qq-thread-nav">
-        <button aria-label="返回QQ消息" onClick={() => p.onThread("")}>
+        <button aria-label="返回QQ訊息" onClick={() => p.onThread("")}>
           <ChevronLeft size={26} />
         </button>
         <div>
@@ -31,7 +34,7 @@ export function QQThread(p: Props) {
           <small>{meta(messages.at(-1), "status", "聊天")}</small>
         </div>
         <button
-          aria-label="QQ聊天信息"
+          aria-label="QQ聊天資訊"
           onClick={() => setPanel(panel ? "" : "聊天信息")}
         >
           <Menu size={24} />
@@ -77,7 +80,7 @@ export function QQThread(p: Props) {
                                 /^\d+(\.\d+)?$/.test(i.body) ? i.body : "—",
                               )}
                             </strong>
-                            <p>转账</p>
+                            <p>轉賬</p>
                           </div>
                         </div>
                         <footer>
@@ -108,10 +111,14 @@ export function QQThread(p: Props) {
             </div>
           );
         })}
-        {!messages.length && <p className="qq-thread-empty">暂无消息</p>}
+        {!messages.length && <p className="qq-thread-empty">暫無訊息</p>}
       </div>
       <div className="qq-native-composer">
-        <NativeComposer creator={p.creator} onAdd={p.onAdd} />
+        {social ? (
+          <SocialComposer app="qq" thread={p.thread} />
+        ) : (
+          <NativeComposer creator={p.creator} onAdd={p.onAdd} />
+        )}
         <div>
           {[
             [Mic, "语音"],
@@ -161,16 +168,16 @@ export function QQThread(p: Props) {
                     <Media item={i} />
                     <span>
                       {i.kind === "audio"
-                        ? "语音"
+                        ? "語音"
                         : i.kind === "image"
-                          ? "图片"
-                          : "视频"}
+                          ? "圖片"
+                          : "影片"}
                     </span>
                   </button>
                 ))}
               {!messages.some((i) =>
                 ["image", "audio", "video"].includes(i.kind),
-              ) && <p>暂无内容</p>}
+              ) && <p>暫無內容</p>}
             </div>
           )}
         </div>

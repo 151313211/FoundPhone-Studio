@@ -1,3 +1,5 @@
+import { useSocial } from "../social/context";
+import { LocalChatRoom, SocialFeed } from "../social/ui";
 import { useSkinState } from "../skinState";
 import {
   ArrowDown,
@@ -36,15 +38,15 @@ function Actions({ p, item }: { p: Props; item: Item }) {
     [saved, setSaved] = useSkinState<boolean>(p, `saved-${item.id}`, false);
   return (
     <div className="social-actions">
-      <button aria-label={`喜欢${item.title}`} onClick={() => setLiked(!liked)}>
+      <button aria-label={`喜歡${item.title}`} onClick={() => setLiked(!liked)}>
         <Heart size={17} fill={liked ? "currentColor" : "none"} />
         {item.likes + (liked ? 1 : 0) || ""}
       </button>
-      <button aria-label={`评论${item.title}`} onClick={() => p.onItem(item)}>
+      <button aria-label={`評論${item.title}`} onClick={() => p.onItem(item)}>
         <MessageCircle size={17} />
         {item.comments.length || ""}
       </button>
-      <button aria-label={`详情${item.title}`} onClick={() => p.onItem(item)}>
+      <button aria-label={`詳情${item.title}`} onClick={() => p.onItem(item)}>
         <Repeat2 size={17} />
         {meta(item, "reposts")}
       </button>
@@ -69,21 +71,21 @@ function WeiboActions({ p, item }: { p: Props; item: Item }) {
   const [liked, setLiked] = useSkinState<boolean>(p, `liked-${item.id}`, false);
   return (
     <div className="social-actions weibo-actions">
-      <button aria-label={`转发${item.title}`} onClick={() => p.onItem(item)}>
+      <button aria-label={`轉發${item.title}`} onClick={() => p.onItem(item)}>
         <Share2 size={17} />
         {meta(item, "reposts", "转发")}
       </button>
-      <button aria-label={`评论${item.title}`} onClick={() => p.onItem(item)}>
+      <button aria-label={`評論${item.title}`} onClick={() => p.onItem(item)}>
         <MessageCircle size={17} />
-        {item.comments.length || "评论"}
+        {item.comments.length || "評論"}
       </button>
       <button
-        aria-label={`喜欢${item.title}`}
+        aria-label={`喜歡${item.title}`}
         aria-pressed={liked}
         onClick={() => setLiked(!liked)}
       >
         <ThumbsUp size={17} fill={liked ? "currentColor" : "none"} />
-        {item.likes + (liked ? 1 : 0) || "赞"}
+        {item.likes + (liked ? 1 : 0) || "贊"}
       </button>
     </div>
   );
@@ -111,7 +113,7 @@ export function WeiboSkin(p: Props) {
           <div className="weibo-profile">
             <Avatar name={p.owner ?? "我"} />
             <h2>{p.owner ?? "我"}</h2>
-            <span>{items.length} 条微博</span>
+            <span>{items.length} 條微博</span>
           </div>
         ) : (
           <>
@@ -138,6 +140,11 @@ export function WeiboSkin(p: Props) {
           </article>
         ))}
         <Empty items={list} />
+        {tab === "我" ? (
+          <LocalChatRoom app="weibo" />
+        ) : (
+          <SocialFeed app="weibo" />
+        )}
       </div>
     </div>
   );
@@ -152,13 +159,13 @@ export function XSkin(p: Props) {
           className={tab === "为你推荐" ? "selected" : ""}
           onClick={() => setTab("为你推荐")}
         >
-          为你推荐
+          為你推薦
         </button>
         <button
           className={tab === "正在关注" ? "selected" : ""}
           onClick={() => setTab("正在关注")}
         >
-          正在关注
+          正在關注
         </button>
       </div>
       <div className="catalog-scroll">
@@ -227,7 +234,7 @@ export function ThreadsSkin(p: Props) {
               </button>
               <Actions p={p} item={i} />
               <button className="thread-replies" onClick={() => p.onItem(i)}>
-                {i.comments.length} 条回复
+                {i.comments.length} 條回覆
               </button>
             </div>
           </article>
@@ -244,6 +251,7 @@ export function ThreadsSkin(p: Props) {
   );
 }
 export function FacebookSkin(p: Props) {
+  const social = useSocial();
   const { tab, setTab, q, setQ, items } = useContent(p, "动态");
   const stories = items.filter((i) => i.folder === "Story");
   return (
@@ -261,12 +269,22 @@ export function FacebookSkin(p: Props) {
           <>
             <button
               className="fb-compose"
-              disabled={!p.creator}
-              onClick={p.onAdd}
+              disabled={!p.creator && !social}
+              onClick={
+                p.creator
+                  ? p.onAdd
+                  : () =>
+                      document
+                        .querySelector<HTMLTextAreaElement>(
+                          ".sf-facebook .sf-compose textarea",
+                        )
+                        ?.focus()
+              }
             >
               <Avatar name={p.owner ?? "我"} />
-              分享新动态
+              分享新動態
             </button>
+            <SocialFeed app="facebook" />
             <div className="fb-stories">
               {stories.map((i) => (
                 <button key={i.id} onClick={() => p.onItem(i)}>
@@ -319,6 +337,7 @@ export function FacebookSkin(p: Props) {
                   <p>{i.body}</p>
                 </button>
               ))}
+            <LocalChatRoom app="facebook" />
           </>
         )}
       </div>
@@ -453,7 +472,7 @@ export function RedditSkin(p: Props) {
           onChange={(e) => setSort(e.target.value)}
         >
           <option>最新</option>
-          <option>热门</option>
+          <option>熱門</option>
         </select>
       </div>
       <div className="catalog-scroll">
@@ -501,21 +520,21 @@ function RedditPost({ p, item: i }: { p: Props; item: Item }) {
       </button>
       <div className="reddit-actions">
         <button
-          aria-label={`赞同${i.title}`}
+          aria-label={`贊同${i.title}`}
           onClick={() => setVote(vote === 1 ? 0 : 1)}
         >
           <ArrowUp size={17} />
         </button>
         <span>{Number(meta(i, "votes", String(i.likes))) + vote}</span>
         <button
-          aria-label={`反对${i.title}`}
+          aria-label={`反對${i.title}`}
           onClick={() => setVote(vote === -1 ? 0 : -1)}
         >
           <ArrowDown size={17} />
         </button>
         <button onClick={() => p.onItem(i)}>
           <MessageCircle size={16} />
-          {i.comments.length} 评论
+          {i.comments.length} 評論
         </button>
       </div>
     </article>
@@ -532,8 +551,8 @@ export function ForumSkin(p: Props) {
       <Header p={p} />
       <div className="forum-banner">
         <Hash size={27} />
-        <strong>{board || "论坛"}</strong>
-        <span>{items.length} 个主题</span>
+        <strong>{board || "論壇"}</strong>
+        <span>{items.length} 個主題</span>
       </div>
       <div className="catalog-scroll">
         <SearchBox value={q} set={setQ} />
@@ -552,7 +571,7 @@ export function ForumSkin(p: Props) {
                   <strong>{g}</strong>
                   <small>
                     {items.filter((i) => (i.folder || "未分类") === g).length}{" "}
-                    个主题
+                    個主題
                   </small>
                 </div>
                 <ChevronRight size={16} />
@@ -574,7 +593,7 @@ export function ForumSkin(p: Props) {
                     {i.sender} · {i.time.slice(5, 16)}
                   </span>
                   <span>
-                    {meta(i, "views", "—")} 浏览 · {i.comments.length} 回复
+                    {meta(i, "views", "—")} 瀏覽 · {i.comments.length} 回覆
                   </span>
                 </div>
               </button>
@@ -632,7 +651,7 @@ export function SnapchatSkin(p: Props) {
             </button>
             <button
               className="snap-next"
-              aria-label="下一条快拍"
+              aria-label="下一條快拍"
               onClick={() => {
                 setIndex((n) => n + 1);
                 p.onRead(i.id);
@@ -645,7 +664,7 @@ export function SnapchatSkin(p: Props) {
             </button>
           </>
         ) : (
-          <p className="catalog-empty">暂无{tab}</p>
+          <p className="catalog-empty">暫無{tab}</p>
         )}
       </div>
       <Tabs

@@ -29,7 +29,7 @@ export function Header({ p, children }: { p: Props; children?: ReactNode }) {
       <div>
         {children}
         {p.creator && (
-          <button aria-label="新增内容" onClick={p.onAdd}>
+          <button aria-label="新增內容" onClick={p.onAdd}>
             <Plus size={21} />
           </button>
         )}

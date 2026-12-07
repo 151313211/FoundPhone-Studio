@@ -1,0 +1,229 @@
+import { z } from "zod";
+import { parseStoryEvents, type StoryEvent } from "./model";
+/**
+ * Optional, player-configured AI endpoints (OpenAI-compatible
+ * /chat/completions). Stored only in this browser, never in a story or save.
+ * Nothing is called unless the player configures it.
+ */
+export const AI_KEY = "foundphone-ai-v1";
+export const AI_KEY_V2 = "foundphone-ai-v2";
+const endpoint = z.object({
+  baseUrl: z.string().max(300).default(""),
+  apiKey: z.string().max(500).default(""),
+  model: z.string().max(120).default(""),
+});
+/** Legacy single-config format (v1), migrated on first load. */
+export const aiConfigSchema = z.object({
+  story: endpoint.default({ baseUrl: "", apiKey: "", model: "" }),
+  chat: endpoint.default({ baseUrl: "", apiKey: "", model: "" }),
+  chatUsesStory: z.boolean().default(false),
+});
+export type Endpoint = z.infer<typeof endpoint>;
+export const profileSchema = endpoint.extend({
+  id: z.string().regex(/^[A-Za-z0-9_-]{1,60}$/),
+  name: z.string().max(60).default("未命名"),
+});
+export type ApiProfile = z.infer<typeof profileSchema>;
+/** Multiple profiles; each use (主线 / 消息) is assigned explicitly. */
+export const aiSettingsSchema = z.object({
+  version: z.literal(2).default(2),
+  profiles: z.array(profileSchema).max(30).default([]),
+  assignments: z
+    .object({
+      story: z.string().nullable().default(null),
+      message: z.string().nullable().default(null),
+    })
+    .default({ story: null, message: null }),
+  messageFallbackToStory: z.boolean().default(false),
+});
+export type AiConfig = z.infer<typeof aiSettingsSchema>;
+export const emptyAi = (): AiConfig => aiSettingsSchema.parse({});
+export const newProfileId = () =>
+  "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+export function migrateV1(raw: unknown): AiConfig {
+  const v1 = aiConfigSchema.parse(raw ?? {});
+  const out = emptyAi();
+  const has = (e: Endpoint) => !!(e.baseUrl || e.model || e.apiKey);
+  if (has(v1.story)) {
+    out.profiles.push({ id: "migrated-story", name: "主線（遷移）", ...v1.story });
+    out.assignments.story = "migrated-story";
+  }
+  if (has(v1.chat) && !v1.chatUsesStory) {
+    out.profiles.push({ id: "migrated-chat", name: "訊息（遷移）", ...v1.chat });
+    out.assignments.message = "migrated-chat";
+  }
+  out.messageFallbackToStory = v1.chatUsesStory;
+  return out;
+}
+export function loadAi(): AiConfig {
+  try {
+    const v2 = localStorage.getItem(AI_KEY_V2);
+    if (v2) return aiSettingsSchema.parse(JSON.parse(v2));
+    const v1 = localStorage.getItem(AI_KEY);
+    if (v1) {
+      const m = migrateV1(JSON.parse(v1));
+      localStorage.setItem(AI_KEY_V2, JSON.stringify(m));
+      return m;
+    }
+  } catch {
+    /* corrupt settings fall back to empty */
+  }
+  return emptyAi();
+}
+export function saveAi(c: AiConfig) {
+  localStorage.setItem(AI_KEY_V2, JSON.stringify(aiSettingsSchema.parse(c)));
+}
+export const configured = (e: Endpoint | undefined | null) =>
+  !!e && /^https?:\/\/\S+$/.test(e.baseUrl.trim()) && !!e.model.trim();
+const byId = (c: AiConfig, id: string | null) =>
+  id ? c.profiles.find((p) => p.id === id) : undefined;
+export const storyEndpoint = (c: AiConfig): Endpoint | null => {
+  const p = byId(c, c.assignments.story);
+  return configured(p) ? p! : null;
+};
+export const chatEndpoint = (c: AiConfig): Endpoint | null => {
+  const p = byId(c, c.assignments.message);
+  if (configured(p)) return p!;
+  return c.assignments.message == null && c.messageFallbackToStory
+    ? storyEndpoint(c)
+    : null;
+};
+/** A real minimal request against the profile, used by 编辑／测试. */
+export async function testEndpoint(e: Endpoint, signal?: AbortSignal) {
+  return complete(e, [{ role: "user", content: "请只回复：OK" }], signal);
+}
+async function complete(
+  e: Endpoint,
+  messages: {
+    role: "system" | "user";
+    content: string | ({ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } })[];
+  }[],
+  signal?: AbortSignal,
+) {
+  const res = await fetch(e.baseUrl.trim().replace(/\/+$/, "") + "/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(e.apiKey ? { Authorization: "Bearer " + e.apiKey } : {}),
+    },
+    body: JSON.stringify({ model: e.model, messages, temperature: 0.8 }),
+    signal,
+  });
+  if (!res.ok) throw Error(`API 請求失敗（HTTP ${res.status}）`);
+  const data = (await res.json()) as {
+    choices?: { message?: { content?: string } }[];
+  };
+  const content = data.choices?.[0]?.message?.content;
+  if (typeof content !== "string" || !content.trim())
+    throw Error("API 未返回內容");
+  return content;
+}
+function json(text: string): unknown {
+  const body = text.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw Error("API 返回的不是有效 JSON");
+  }
+}
+export type StoryContext = {
+  title: string;
+  owner: string;
+  step: number;
+  trace: string;
+  log: string;
+  apps: { id: string; name: string }[];
+  ownPosts: { id: string; app: string; body: string }[];
+};
+export async function requestStoryEvents(
+  e: Endpoint,
+  ctx: StoryContext,
+  signal?: AbortSignal,
+): Promise<{ events: StoryEvent[]; rejected: number }> {
+  const content = await complete(
+    e,
+    [
+      {
+        role: "system",
+        content:
+          '你是互动叙事“捡手机”的主线剧情引擎。根据剧情进度与玩家在社交 App 中的互动，生成少量合理的 App 事件。只输出 JSON：{"events":[{"id":"唯一短ID","app":"App ID","type":"post|story|comment|chat|notification","author":"角色名","body":"内容","thread":"聊天对象(仅chat)","target":"被评论的帖子ID(仅comment)"}]}。只使用给出的 App ID；只把内容放进合适的 App；不要编造玩家的发言。story 仅用于 instagram 的限时动态。',
+      },
+      {
+        role: "user",
+        content: JSON.stringify({
+          作品: ctx.title,
+          机主: ctx.owner,
+          剧情步骤: ctx.step,
+          剧情轨迹: ctx.trace,
+          可用App: ctx.apps,
+          玩家帖子: ctx.ownPosts.slice(-10),
+          玩家互动记录: ctx.log,
+        }),
+      },
+    ],
+    signal,
+  );
+  return parseStoryEvents(json(content));
+}
+export async function requestChatReply(
+  e: Endpoint,
+  ctx: {
+    app: string;
+    thread: string;
+    owner: string;
+    /** Characters who may answer: the DM peer, or the group members. */
+    members: string[];
+    group: boolean;
+    personas: Record<string, { 资料: string; 回复语言: string }>;
+    history: { author: string; body: string; own: boolean }[];
+    log: string;
+  },
+  signal?: AbortSignal,
+): Promise<{ author: string; body: string }[]> {
+  const rule = ctx.group
+    ? `这是群聊「${ctx.thread}」，成员：${ctx.members.join("、")}。由一位或多位成员按各自人设回复机主${ctx.owner}（不必每人都回）。只输出 JSON：{"replies":[{"author":"成员名","body":"内容"}]}。`
+    : `你扮演角色“${ctx.members[0]}”，与机主${ctx.owner}私聊。只输出 JSON：{"replies":[{"author":"${ctx.members[0]}","body":"回复内容"}]}。`;
+  const content = await complete(
+    e,
+    [
+      {
+        role: "system",
+        content: `你在手机模拟器的 ${ctx.app} 中扮演故事角色。${rule}保持角色口吻与已知剧情一致，简短自然，不要替机主发言。每个角色必须使用角色资料中「回复语言」所写的语言与字体（例如简体中文角色只用简体字），不要跟随玩家界面的繁体中文或玩家消息的字体。`,
+      },
+      {
+        role: "user",
+        content: JSON.stringify({
+          角色资料: ctx.personas,
+          最近聊天记录: ctx.history.slice(-20),
+          主线与玩家互动记录: ctx.log,
+        }),
+      },
+    ],
+    signal,
+  );
+  const item = z.object({ author: z.string().max(60).optional(), body: z.string().trim().min(1).max(2000) });
+  const r = z
+    .union([
+      z.object({ replies: z.array(item).min(1).max(8) }),
+      z.object({ reply: z.string().trim().min(1).max(2000) }).transform((x) => ({ replies: [{ body: x.reply }] })),
+    ])
+    .safeParse(json(content));
+  if (!r.success) throw Error("API 回覆格式無效");
+  return r.data.replies.map((x: { author?: string; body: string }) => ({ author: x.author ?? "", body: x.body }));
+}
+
+/** Describes a sticker image (meaning + emotion) with the 讯息 API, OpenAI-style image_url. */
+export async function describeSticker(e: Endpoint, image: string, name: string, signal?: AbortSignal) {
+  if (!/^data:image\/(png|jpeg|webp|gif);base64,/.test(image)) throw Error("貼圖圖片格式無效");
+  const content = await complete(
+    e,
+    [
+      { role: "system", content: "你是聊天貼圖辨識助手。用一句話（30字以內）描述這張貼圖要表達的含義與情緒，例如「開心地點頭表示同意」。只輸出描述本身。" },
+      { role: "user", content: [{ type: "text", text: `貼圖名稱：${name}` }, { type: "image_url", image_url: { url: image } }] },
+    ],
+    signal,
+  );
+  const d = content.trim().replace(/^["「『]|["」』]$/g, "").slice(0, 80);
+  if (!d) throw Error("API 未返回描述");
+  return d;
+}

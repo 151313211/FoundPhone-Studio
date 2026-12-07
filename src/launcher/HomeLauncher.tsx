@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import { AppDock } from "../vendor/ios-web/Launcher";
+import { StoryCard } from "../social/StoryCard";
 import { category } from "../apps";
 import type { Work } from "../schema";
 import {
@@ -40,11 +41,12 @@ type Props = {
   clearApp: (id: string) => void;
 };
 const widgetLabels = {
-  calendar: "日历",
-  clock: "时钟",
-  weather: "天气",
-  notes: "备忘录",
-  battery: "电池",
+  calendar: "日曆",
+  clock: "時鐘",
+  weather: "天氣",
+  notes: "備忘錄",
+  battery: "電池",
+  story: "主線劇情",
 };
 const widgetApp = {
   calendar: "calendar",
@@ -52,6 +54,7 @@ const widgetApp = {
   weather: "weather",
   notes: "notes",
   battery: "settings",
+  story: "messages",
 };
 function WidgetFace({
   widget,
@@ -75,24 +78,24 @@ function WidgetFace({
             }).format(date)}
           </span>
           <b className="widget-day">{date.getUTCDate()}</b>
-          <small>{work.data.calendar?.[0]?.title || "今天没有日程"}</small>
+          <small>{work.data.calendar?.[0]?.title || "今天沒有日程"}</small>
         </>
       ) : widget.type === "clock" ? (
         <>
           <Clock size={31} />
           <b>{time}</b>
-          <small>时钟</small>
+          <small>時鐘</small>
         </>
       ) : widget.type === "weather" ? (
         <>
-          <small>{weather?.title || "未添加城市"}</small>
+          <small>{weather?.title || "未新增城市"}</small>
           <b>{weather?.meta.temperature || "—"}°</b>
           <CloudSun size={27} />
-          <small>{weather?.meta.condition || "暂无天气数据"}</small>
+          <small>{weather?.meta.condition || "暫無天氣資料"}</small>
         </>
       ) : widget.type === "notes" ? (
         <>
-          <strong>备忘录</strong>
+          <strong>備忘錄</strong>
           {(work.data.notes || [])
             .filter((i) => !i.hidden && !i.password)
             .slice(0, 3)
@@ -100,14 +103,19 @@ function WidgetFace({
               <small key={i.id}>{i.title}</small>
             ))}
           {!(work.data.notes || []).some((i) => !i.hidden && !i.password) && (
-            <small>无备忘录</small>
+            <small>無備忘錄</small>
           )}
+        </>
+      ) : widget.type === "story" ? (
+        <>
+          <strong>主線劇情</strong>
+          <small>{work.title}</small>
         </>
       ) : (
         <>
           <Battery size={44} />
           <b>{work.phone.battery}%</b>
-          <small>电池</small>
+          <small>電池</small>
         </>
       )}
     </div>
@@ -427,7 +435,20 @@ export function HomeLauncher(p: Props) {
     else if (entry.folder) p.onFolder(entry.folder);
     else if (entry.widget) p.open(widgetApp[entry.widget.type]);
   };
-  const cell = (entry: HomeEntry, dock = false) => (
+  const cell = (entry: HomeEntry, dock = false) =>
+    entry.widget?.type === "story" && !editing ? (
+      <StoryCard
+        key={entry.key}
+        homeKey={entry.key}
+        work={p.work}
+        open={p.open}
+        onLongPress={() => {
+          setEditing(true);
+          setSelected(entry.widget!.id);
+          setSheet("widget-actions");
+        }}
+      />
+    ) : (
     <button
       key={entry.key}
       className={"launcher-cell " + (entry.widget ? "launcher-widget" : "")}
@@ -435,10 +456,10 @@ export function HomeLauncher(p: Props) {
       data-app-id={entry.app?.id}
       aria-label={
         entry.app
-          ? "打开" + entry.app.name
+          ? "開啟" + entry.app.name
           : entry.folder
-            ? "打开文件夹" + entry.folder
-            : widgetLabels[entry.widget!.type] + "小组件"
+            ? "開啟資料夾" + entry.folder
+            : widgetLabels[entry.widget!.type] + "小元件"
       }
       onPointerDown={(e) => start(e, entry)}
       onPointerMove={move}
@@ -482,7 +503,7 @@ export function HomeLauncher(p: Props) {
   );
   const addWidget = () => {
     if (p.layout.widgets.length >= 24) {
-      setError("最多添加24个小组件");
+      setError("最多新增24個小元件");
       return;
     }
     p.change((l) => {
@@ -544,11 +565,11 @@ export function HomeLauncher(p: Props) {
       <div className="launcher-toolbar">
         {editing ? (
           <>
-            <button aria-label="添加小组件" onClick={() => setSheet("widgets")}>
+            <button aria-label="新增小元件" onClick={() => setSheet("widgets")}>
               <Plus size={18} />
-              小组件
+              小元件
             </button>
-            <button onClick={() => setSheet("layout")}>布局</button>
+            <button onClick={() => setSheet("layout")}>佈局</button>
             <button onClick={() => setEditing(false)}>完成</button>
           </>
         ) : null}
@@ -569,7 +590,7 @@ export function HomeLauncher(p: Props) {
             className="home-app-grid"
             data-drop-zone={"page:" + n}
             role="group"
-            aria-label={"桌面第" + (n + 1) + "页"}
+            aria-label={"桌面第" + (n + 1) + "頁"}
             key={n}
           >
             {cells.map(({ entry, x, y, w, h }) => (
@@ -593,7 +614,7 @@ export function HomeLauncher(p: Props) {
             {pages.map((_, i) => (
               <button
                 key={i}
-                aria-label={"前往桌面第" + (i + 1) + "页"}
+                aria-label={"前往桌面第" + (i + 1) + "頁"}
                 aria-current={page === i ? "page" : undefined}
                 onClick={() =>
                   pager.current?.scrollTo({
@@ -607,7 +628,7 @@ export function HomeLauncher(p: Props) {
         )}
         <button className="home-search" onClick={p.search}>
           <Search size={12} />
-          搜索
+          搜尋
         </button>
       </div>
       <div data-drop-zone="dock">
@@ -641,7 +662,7 @@ export function HomeLauncher(p: Props) {
                 setSelected("");
                 setUninstall(false);
               }}
-              aria-label="关闭App管理"
+              aria-label="關閉App管理"
             >
               <ChevronLeft />
               桌面
@@ -650,23 +671,23 @@ export function HomeLauncher(p: Props) {
               {sheet === "library"
                 ? "App Store"
                 : sheet === "widgets"
-                  ? "小组件"
+                  ? "小元件"
                   : sheet === "layout"
-                    ? "保存布局"
-                    : active?.name || "小组件"}
+                    ? "儲存佈局"
+                    : active?.name || "小元件"}
             </strong>
           </header>
           <div className="launcher-sheet-scroll">
             {sheet === "library" ? (
               <>
                 <div className="storefront-title">
-                  <h1>搜索</h1>
+                  <h1>搜尋</h1>
                   <span>App Store</span>
                 </div>
                 <label className="launcher-search">
                   <Search size={18} />
                   <input
-                    placeholder="搜索全部App"
+                    placeholder="搜尋全部App"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                   />
@@ -692,8 +713,8 @@ export function HomeLauncher(p: Props) {
                   ))}
                 </nav>
                 <p className="library-count">
-                  已安装{apps.filter((a) => a.installed).length} / 全部
-                  {apps.length}个App
+                  已安裝{apps.filter((a) => a.installed).length} / 全部
+                  {apps.length}個App
                 </p>
                 {apps
                   .filter(
@@ -721,8 +742,8 @@ export function HomeLauncher(p: Props) {
                           {a.installed
                             ? a.visible
                               ? "已在桌面"
-                              : "仅App库"
-                            : "未安装"}
+                              : "僅App庫"
+                            : "未安裝"}
                         </small>
                       </button>
                       <button
@@ -746,9 +767,9 @@ export function HomeLauncher(p: Props) {
                       >
                         {a.installed
                           ? a.visible
-                            ? "打开"
-                            : "添加到桌面"
-                          : "获取"}
+                            ? "開啟"
+                            : "新增到桌面"
+                          : "獲取"}
                       </button>
                     </div>
                   ))}
@@ -785,21 +806,21 @@ export function HomeLauncher(p: Props) {
                   ))}
                 </div>
                 <button className="launcher-primary" onClick={addWidget}>
-                  添加{widgetLabels[widgetType]}小组件
+                  新增{widgetLabels[widgetType]}小元件
                 </button>
               </>
             ) : sheet === "layout" ? (
               <>
-                <p>布局、安装状态和小组件自动保存在本浏览器。</p>
+                <p>佈局、安裝狀態和小元件自動儲存在本瀏覽器。</p>
                 <button className="launcher-action" onClick={download}>
                   <Download />
-                  导出布局JSON
+                  匯出佈局JSON
                 </button>
                 <label className="launcher-action">
                   <Upload />
-                  导入布局JSON
+                  匯入佈局JSON
                   <input
-                    aria-label="导入桌面布局"
+                    aria-label="匯入桌面佈局"
                     type="file"
                     accept=".json"
                     onChange={async (e) => {
@@ -816,7 +837,7 @@ export function HomeLauncher(p: Props) {
                     }}
                   />
                 </label>
-                <p>不改写作者故事，不清除玩家剧情存档。</p>
+                <p>不改寫作者故事，不清除玩家劇情存檔。</p>
               </>
             ) : sheet === "widget-actions" ? (
               <>
@@ -853,7 +874,7 @@ export function HomeLauncher(p: Props) {
                     setSheet("");
                   }}
                 >
-                  移除小组件
+                  移除小元件
                 </button>
               </>
             ) : active ? (
@@ -861,9 +882,9 @@ export function HomeLauncher(p: Props) {
                 {!uninstall ? (
                   <>
                     <label className="launcher-field">
-                      App名称
+                      App名稱
                       <input
-                        aria-label="App名称"
+                        aria-label="App名稱"
                         maxLength={100}
                         value={active.name}
                         onChange={(e) =>
@@ -874,11 +895,11 @@ export function HomeLauncher(p: Props) {
                       />
                     </label>
                     <label className="launcher-field">
-                      文件夹
+                      資料夾
                       <input
-                        aria-label="文件夹名称"
+                        aria-label="資料夾名稱"
                         maxLength={80}
-                        placeholder="留空移出文件夹"
+                        placeholder="留空移出資料夾"
                         value={active.folder}
                         onChange={(e) =>
                           patch(active.id, (a) => {
@@ -889,9 +910,9 @@ export function HomeLauncher(p: Props) {
                       />
                     </label>
                     <label className="launcher-field">
-                      自定义图标文字
+                      自定義圖示文字
                       <input
-                        aria-label="自定义图标文字"
+                        aria-label="自定義圖示文字"
                         maxLength={2}
                         value={active.icon.length < 3 ? active.icon : ""}
                         onChange={(e) =>
@@ -902,9 +923,9 @@ export function HomeLauncher(p: Props) {
                       />
                     </label>
                     <label className="launcher-action">
-                      上传图标
+                      上傳圖示
                       <input
-                        aria-label="上传App图标"
+                        aria-label="上傳App圖示"
                         type="file"
                         accept="image/png,image/jpeg,image/webp,image/gif"
                         onChange={async (e) => {
@@ -985,7 +1006,7 @@ export function HomeLauncher(p: Props) {
                         setSheet("");
                       }}
                     >
-                      从桌面移除
+                      從桌面移除
                     </button>
                     <button
                       className="launcher-action danger"
@@ -995,21 +1016,21 @@ export function HomeLauncher(p: Props) {
                         setKeep(true);
                       }}
                     >
-                      卸载App
+                      解除安裝App
                     </button>
                   </>
                 ) : (
-                  <div role="dialog" aria-label="确认卸载App">
-                    <h2>卸载{active.name}？</h2>
+                  <div role="dialog" aria-label="確認解除安裝App">
+                    <h2>解除安裝{active.name}？</h2>
                     <label className="launcher-checkbox">
                       <input
                         type="checkbox"
                         checked={keep}
                         onChange={(e) => setKeep(e.target.checked)}
                       />
-                      保留此App的本机内容
+                      保留此App的本機內容
                     </label>
-                    <p>取消勾选会移除本机内容，原始故事脚本不受影响。</p>
+                    <p>取消勾選會移除本機內容，原始故事指令碼不受影響。</p>
                     <button
                       className="launcher-primary danger"
                       onClick={() => {
@@ -1026,7 +1047,7 @@ export function HomeLauncher(p: Props) {
                         setSheet("");
                       }}
                     >
-                      确认卸载
+                      確認解除安裝
                     </button>
                     <button
                       className="launcher-action"

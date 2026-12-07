@@ -15,11 +15,11 @@ import { test, expect, type Page } from "@playwright/test";
 async function home(page: Page) {
   await page.getByRole("button", { name: "返回桌面", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "打开设置", exact: true }),
+    page.getByRole("button", { name: "開啟设置", exact: true }),
   ).toBeVisible();
 }
 async function open(page: Page, name: string) {
-  await page.getByRole("button", { name: "打开" + name, exact: true }).click();
+  await page.getByRole("button", { name: "開啟" + name, exact: true }).click();
   await expect(page.locator(".app-screen:not([inert])")).toBeVisible();
   await expect(page.locator(".app-screen:not([inert])")).toHaveCSS(
     "transform",
@@ -32,36 +32,36 @@ test("direct player, settings stack and toggle, system screenshots", async ({
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "轻触解锁" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "輕觸解鎖" })).toBeVisible();
   await expect(page.getByRole("button", { name: "新建作品" })).toHaveCount(0);
   await page
     .locator(".phone-screen")
     .screenshot({ path: "outputs/v0.6/lock.png" });
-  await page.getByRole("button", { name: "轻触解锁" }).click();
+  await page.getByRole("button", { name: "輕觸解鎖" }).click();
   await expect(
-    page.getByRole("button", { name: "打开设置", exact: true }),
+    page.getByRole("button", { name: "開啟设置", exact: true }),
   ).toBeVisible();
   await page
     .locator(".phone-screen")
     .screenshot({ path: "outputs/v0.6/home.png" });
   await open(page, "设置");
   await expect(
-    page.getByRole("switch", { name: "飞行模式" }),
+    page.getByRole("switch", { name: "飛航模式" }),
   ).not.toBeChecked();
-  await page.getByRole("switch", { name: "飞行模式" }).check();
-  await expect(page.getByRole("switch", { name: "飞行模式" })).toBeChecked();
+  await page.getByRole("switch", { name: "飛航模式" }).check();
+  await expect(page.getByRole("switch", { name: "飛航模式" })).toBeChecked();
   await page
     .locator(".phone-screen")
     .screenshot({ path: "outputs/v0.6/settings.png" });
   await page.getByRole("button", { name: "通用", exact: true }).click();
-  await page.getByRole("button", { name: "关于本机", exact: true }).click();
+  await page.getByRole("button", { name: "關於本機", exact: true }).click();
   await expect(page.getByText("iPhone 15 Pro", { exact: true })).toBeVisible();
   await page
     .locator(".phone-screen")
     .screenshot({ path: "outputs/v0.6/settings-about.png" });
   await page.getByRole("button", { name: "通用", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "关于本机", exact: true }),
+    page.getByRole("button", { name: "關於本機", exact: true }),
   ).toBeVisible();
   await home(page);
   for (const app of [
@@ -93,7 +93,7 @@ for (const [choice, ending] of [
     "example puzzle, call, ending and persisted save: " + choice,
     async ({ page }) => {
       await page.goto("/");
-      await page.getByRole("button", { name: "轻触解锁" }).click();
+      await page.getByRole("button", { name: "輕觸解鎖" }).click();
       await open(page, "微信");
       await page
         .locator(".wx-chat-row")
@@ -109,9 +109,9 @@ for (const [choice, ending] of [
       await home(page);
       await open(page, "相册");
       await expect(
-        page.getByRole("button", { name: "查看藏起来的照片" }),
+        page.getByRole("button", { name: "檢視藏起来的照片" }),
       ).toBeVisible();
-      await page.getByRole("button", { name: "查看藏起来的照片" }).click();
+      await page.getByRole("button", { name: "檢視藏起来的照片" }).click();
       await expect(page.locator(".native-detail-photos")).toBeVisible();
       await page
         .locator(".phone-screen")
@@ -122,20 +122,20 @@ for (const [choice, ending] of [
         .locator(".notes-list button")
         .filter({ hasText: "明天的安排" })
         .click();
-      await page.getByPlaceholder("内容密码").fill("bad");
-      await page.getByRole("button", { name: "解锁内容", exact: true }).click();
+      await page.getByPlaceholder("內容密碼").fill("bad");
+      await page.getByRole("button", { name: "解鎖內容", exact: true }).click();
       await expect(page.getByText("密码不正确")).toBeVisible();
-      await page.getByPlaceholder("内容密码").fill("1023");
-      await page.getByRole("button", { name: "解锁内容", exact: true }).click();
+      await page.getByPlaceholder("內容密碼").fill("1023");
+      await page.getByRole("button", { name: "解鎖內容", exact: true }).click();
       await expect(page.locator(".native-note-paper")).toBeVisible();
       await page
         .locator(".native-note-paper")
         .screenshot({ path: "outputs/v0.6/notes-detail.png" });
-      await page.getByRole("button", { name: "接听", exact: true }).click();
+      await page.getByRole("button", { name: "接聽", exact: true }).click();
       await expect(
         page.getByRole("button", { name: "赴约", exact: true }),
       ).toBeVisible();
-      await page.getByRole("button", { name: "挂断", exact: true }).click();
+      await page.getByRole("button", { name: "結束通話", exact: true }).click();
       await page.getByRole("button", { name: choice, exact: true }).click();
       await expect(page.getByText(ending, { exact: true })).toBeVisible();
       await page
@@ -143,16 +143,16 @@ for (const [choice, ending] of [
         .screenshot({ path: `outputs/v0.6/ending-${choice}.png` });
       await page.reload();
       await expect(page.locator(".lock-clock-block")).toContainText("10月24日");
-      await page.getByRole("button", { name: "轻触解锁" }).click();
+      await page.getByRole("button", { name: "輕觸解鎖" }).click();
       await expect(page.getByText(ending, { exact: true })).toBeVisible();
     },
   );
 test("mobile viewport, no overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByRole("button", { name: "轻触解锁" }).click();
+  await page.getByRole("button", { name: "輕觸解鎖" }).click();
   await expect(
-    page.getByRole("button", { name: "打开设置", exact: true }),
+    page.getByRole("button", { name: "開啟设置", exact: true }),
   ).toBeVisible();
   const rect = await page.locator(".phone-shell").boundingBox();
   expect(rect!.width).toBeLessThanOrEqual(390);
@@ -166,13 +166,13 @@ test("production PWA cached story works after offline reload", async ({
   try {
     const page = await context.newPage();
     await page.goto("/");
-    await page.getByRole("button", { name: "轻触解锁" }).waitFor();
+    await page.getByRole("button", { name: "輕觸解鎖" }).waitFor();
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     await context.setOffline(true);
     await page.reload();
-    await page.getByRole("button", { name: "轻触解锁" }).click();
+    await page.getByRole("button", { name: "輕觸解鎖" }).click();
     await open(page, "设置");
-    await expect(page.getByRole("switch", { name: "飞行模式" })).toBeVisible();
+    await expect(page.getByRole("switch", { name: "飛航模式" })).toBeVisible();
     await page
       .locator(".phone-screen")
       .screenshot({ path: "outputs/v0.6/offline-settings.png" });
@@ -193,10 +193,10 @@ test("blank phone contains no story or author content", async ({
   expect(w.description).toBe("");
   expect(w.mode).toBe("explore");
   await page.goto("/?template=blank");
-  await page.getByRole("button", { name: "轻触解锁" }).click();
+  await page.getByRole("button", { name: "輕觸解鎖" }).click();
   await expect(page.getByText("林知夏", { exact: true })).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "打开设置", exact: true }),
+    page.getByRole("button", { name: "開啟设置", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".lock-screen")).toHaveCount(0);
   await page
@@ -211,7 +211,7 @@ test("reference-calibrated settings, WeChat pages and control center", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "轻触解锁" }).click();
+  await page.getByRole("button", { name: "輕觸解鎖" }).click();
   await open(page, "设置");
   const screen = await page.locator(".phone-screen").boundingBox();
   const search = await page.locator(".settings-search").boundingBox();
@@ -229,7 +229,7 @@ test("reference-calibrated settings, WeChat pages and control center", async ({
   await page
     .locator(".phone-screen")
     .screenshot({ path: "outputs/v0.7/control-center.png" });
-  await page.getByRole("button", { name: "关闭控制中心" }).click();
+  await page.getByRole("button", { name: "關閉控制中心" }).click();
   await expect(page.locator(".device-control")).toHaveCount(0);
   await open(page, "微信");
   await page

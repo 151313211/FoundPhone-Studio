@@ -6,7 +6,7 @@ export const widgetSchema = z.object({
     .string()
     .regex(/^widget-[a-zA-Z0-9-]+$/)
     .max(80),
-  type: z.enum(["calendar", "clock", "weather", "notes", "battery"]),
+  type: z.enum(["calendar", "clock", "weather", "notes", "battery", "story"]),
   size: z.enum(["small", "medium", "large"]),
 });
 export const layoutSchema = z
@@ -65,8 +65,9 @@ export function defaultLayout(input: Work): DeviceLayout {
           ? { ...a, installed: true, visible: true, folder: "", dock: false }
           : a,
       ),
-    widgets: [],
-    order: [],
+    // Glass main-story card on the first page (removable like any widget).
+    widgets: [{ id: "widget-story", type: "story", size: "medium" }],
+    order: ["widget-story"],
     cleared: [],
     positions: {},
   };

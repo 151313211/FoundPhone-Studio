@@ -13,6 +13,11 @@ import {
   Users,
 } from "lucide-react";
 import { useState } from "react";
+import { useSocial } from "../social/context";
+import { isSocialApp } from "../social/model";
+import { NewGroup, NewThread, SocialComposer, SocialFeed } from "../social/ui";
+import { StickerCompose } from "../social/StickerCompose";
+import { StickerImage } from "../social/StickerPanel";
 import type { Item } from "../schema";
 import {
   Add,
@@ -45,7 +50,12 @@ function Bubbles({
           key={i.id}
         >
           <button onClick={() => (p.creator ? p.onItem(i) : p.onRead(i.id))}>
-            {["image", "video", "audio"].includes(i.kind) ? (
+            {!i.outgoing && i.meta?.local && i.sender !== i.title && (
+              <b className="bubble-sender">{i.sender}</b>
+            )}
+            {i.meta?.sticker ? (
+              <StickerImage id={i.meta.sticker} name={i.body} />
+            ) : ["image", "video", "audio"].includes(i.kind) ? (
               <Media item={i} />
             ) : (
               i.body
@@ -60,7 +70,16 @@ function Bubbles({
     </div>
   );
 }
-function Composer({ p }: { p: Props }) {
+function Composer({ p, thread }: { p: Props; thread?: string }) {
+  const social = useSocial();
+  if (social && p.appId && isSocialApp(p.appId))
+    return (
+      <SocialComposer
+        app={p.appId}
+        thread={thread ?? p.thread}
+        className="catalog-composer"
+      />
+    );
   return (
     <div className="catalog-composer">
       <Plus size={19} />
@@ -116,10 +135,10 @@ export function MessagesSkin(p: Props) {
         p={{ ...p, onBack: () => (p.thread ? p.onThread("") : p.onBack()) }}
       />
       <div className="message-heading">
-        <h1>{p.thread || "信息"}</h1>
+        <h1>{p.thread || "資訊"}</h1>
         {!p.thread && (
           <button onClick={() => setUnread(!unread)}>
-            {unread ? "全部" : "未读"}
+            {unread ? "全部" : "未讀"}
           </button>
         )}
       </div>
@@ -166,7 +185,11 @@ export function QQSkin(p: Props) {
           <div className="catalog-scroll">
             <SearchBox value={q} set={setQ} />
             {tab === "消息" ? (
-              <ChatRows p={p} items={list} />
+              <>
+                <ChatRows p={p} items={list} />
+                <NewThread app="qq" onThread={p.onThread} />
+                <NewGroup app="qq" onThread={p.onThread} />
+              </>
             ) : tab === "联系人" ? (
               <>
                 {[...new Set(list.map((i) => i.sender))].map((s) => (
@@ -185,7 +208,8 @@ export function QQSkin(p: Props) {
               </>
             ) : (
               <div className="qq-space">
-                <h2>好友动态</h2>
+                <h2>好友動態</h2>
+                <SocialFeed app="qq" />
                 {items
                   .filter((i) => i.folder === "空间" || i.kind === "post")
                   .map((i) => (
@@ -197,7 +221,7 @@ export function QQSkin(p: Props) {
                       <small>{i.time}</small>
                     </button>
                   ))}
-                <Add p={p} label="添加空间动态" />
+                <Add p={p} label="新增空間動態" />
               </div>
             )}
           </div>
@@ -229,7 +253,7 @@ export function TelegramSkin(p: Props) {
             <Avatar name={p.thread} />
             <strong>{p.thread}</strong>
             <span>
-              {list.filter((i) => i.title === p.thread).length} 条消息
+              {list.filter((i) => i.title === p.thread).length} 條訊息
             </span>
           </div>
           <Bubbles
@@ -260,7 +284,7 @@ export function TelegramSkin(p: Props) {
           </div>
           <div className="telegram-footer">
             <Send size={17} />
-            聊天 · {list.length} 条记录
+            聊天 · {list.length} 條記錄
           </div>
         </>
       )}
@@ -279,6 +303,7 @@ export function DiscordSkin(p: Props) {
   const channels = groupItems(list, "general");
   const active = channel || channels[0] || "general";
   const messages = list.filter((i) => (i.folder || "general") === active);
+  const social = useSocial();
   return (
     <div className="catalog-skin discord-ui">
       <Header p={p} />
@@ -286,7 +311,7 @@ export function DiscordSkin(p: Props) {
         <aside className="discord-servers">
           {servers.map((s) => (
             <button
-              aria-label={`服务器${s}`}
+              aria-label={`伺服器${s}`}
               className={s === current ? "selected" : ""}
               key={s}
               onClick={() => {
@@ -327,12 +352,14 @@ export function DiscordSkin(p: Props) {
             ) : (
               <>
                 <Users size={16} />
-                成员
+                成員
               </>
             )}
           </div>
           <div className="catalog-scroll">
-            {tab === "成员"
+            {tab === "论坛"
+              ? <SocialFeed app="discord" />
+              : tab === "成员"
               ? [...new Set(list.map((i) => i.sender))].map((s) => (
                   <div key={s} className="discord-member">
                     <Avatar name={s} />
@@ -365,17 +392,26 @@ export function DiscordSkin(p: Props) {
                 ))}
             <Empty items={list} />
           </div>
-          <Add p={p} label={`添加 #${active} 的消息`} />
+          {tab === "频道" && (
+            <Composer p={p} thread={`${current}/${active}`} />
+          )}
+          <Add p={p} label={`新增 #${active} 的訊息`} />
         </section>
       </div>
       <Tabs
-        tabs={["频道", "成员"]}
+        tabs={social ? ["频道", "论坛", "成员"] : ["频道", "成员"]}
         value={tab}
         set={setTab}
-        icons={[<Hash />, <Users />]}
+        icons={social ? [<Hash />, <MessageCircle />, <Users />] : [<Hash />, <Users />]}
       />
     </div>
   );
+}
+/** LINE chat input: own sticker library (separate group from WeChat). */
+function LineCompose({ p }: { p: Props }) {
+  const social = useSocial();
+  if (!social) return <Composer p={p} />;
+  return <StickerCompose app="line" thread={p.thread} className="catalog-composer" />;
 }
 export function LineSkin(p: Props) {
   const { tab, setTab, q, setQ, items } = useContent(p, "聊天");
@@ -392,7 +428,7 @@ export function LineSkin(p: Props) {
             items={items.filter((i) => i.title === p.thread)}
             className="line-bubbles"
           />
-          <Composer p={p} />
+          {p.appId === "line" ? <LineCompose p={p} /> : <Composer p={p} />}
         </>
       ) : (
         <>
@@ -400,7 +436,11 @@ export function LineSkin(p: Props) {
             <h1>{tab}</h1>
             <SearchBox value={q} set={setQ} />
             {tab === "聊天" ? (
-              <ChatRows p={p} items={items} />
+              <>
+                <ChatRows p={p} items={items} />
+                <NewThread app="line" onThread={p.onThread} />
+                <NewGroup app="line" onThread={p.onThread} />
+              </>
             ) : (
               <>
                 <div className="line-owner">
@@ -422,6 +462,7 @@ export function LineSkin(p: Props) {
                     </button>
                   ))}
                 </div>
+                <SocialFeed app="line" />
               </>
             )}
           </div>
@@ -477,9 +518,14 @@ export function MessengerSkin(p: Props) {
               ))}
             </div>
             {tab === "聊天" ? (
-              <ChatRows p={p} items={items} />
+              <>
+                <ChatRows p={p} items={items} />
+                <NewThread app="messenger" onThread={p.onThread} />
+                <NewGroup app="messenger" onThread={p.onThread} />
+              </>
             ) : (
               <div className="messenger-contacts">
+                <SocialFeed app="messenger" />
                 {items.map((i) => (
                   <button key={i.id} onClick={() => p.onItem(i)}>
                     <Avatar name={i.sender} />

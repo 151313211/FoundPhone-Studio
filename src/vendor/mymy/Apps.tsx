@@ -1,3 +1,7 @@
+import { LocalChatRoom, SocialFeed } from "../../social/ui";
+import { useSocial } from "../../social/context";
+import { storiesOf } from "../../social/model";
+import { IgCreateSheet } from "../../social/IgCreate";
 /* React/data adapters for dudwo5/Mymy UI templates: kt/ktn/KHD/bub,
  * igHome/igProfile/igDM/igSheet, xHome. See NOTICE.txt for permission.
  * Author content, DOM globals, timers and media dependencies are excluded. */
@@ -52,7 +56,7 @@ export function messageRun(items: Item[], index: number) {
 const read = (p: SkinProps, i: Item) =>
   p.creator || i.password ? p.onItem(i) : p.onRead(i.id);
 function Blank() {
-  return <p className="mymy-empty">暂无内容</p>;
+  return <p className="mymy-empty">暫無內容</p>;
 }
 function Back({ onClick }: { onClick: () => void }) {
   return (
@@ -109,7 +113,7 @@ export function MymyKakao(p: SkinProps) {
             <Back onClick={() => p.onThread("")} />
             <span className="kzname">{p.thread}</span>
             <span className="kzpill">
-              <button aria-label="聊天菜单" onClick={() => setMenu(!menu)}>
+              <button aria-label="聊天選單" onClick={() => setMenu(!menu)}>
                 <Menu size={21} />
               </button>
             </span>
@@ -174,14 +178,14 @@ export function MymyKakao(p: SkinProps) {
           >
             <button
               type="button"
-              aria-label="添加聊天内容"
+              aria-label="新增聊天內容"
               onClick={() => (p.creator ? p.onAdd() : setMenu(!menu))}
             >
               <Plus size={21} />
             </button>
             <input
-              aria-label="KKT消息"
-              placeholder="输入消息"
+              aria-label="KKT訊息"
+              placeholder="輸入訊息"
               value={draft}
               maxLength={2000}
               onChange={(e) => setDraft(e.target.value)}
@@ -189,7 +193,7 @@ export function MymyKakao(p: SkinProps) {
             <Smile size={22} />
             <button
               className={draft.trim() ? "go" : ""}
-              aria-label="发送KKT消息"
+              aria-label="傳送KKT訊息"
               disabled={!draft.trim()}
             >
               ↑
@@ -199,7 +203,7 @@ export function MymyKakao(p: SkinProps) {
             <div className="mymy-local-menu">
               <strong>{p.thread}</strong>
               <p>
-                群成员：{[...new Set(messages.map((m) => m.sender))].join("、")}
+                群成員：{[...new Set(messages.map((m) => m.sender))].join("、")}
               </p>
               <button onClick={() => setMenu(false)}>完成</button>
             </div>
@@ -214,17 +218,17 @@ export function MymyKakao(p: SkinProps) {
               </b>
               <span className="kzic">
                 <button
-                  aria-label="搜索聊天"
+                  aria-label="搜尋聊天"
                   onClick={() => setQuery(query ? "" : " ")}
                 >
                   <Search size={21} />
                 </button>
                 {p.creator && (
-                  <button aria-label="新增内容" onClick={p.onAdd}>
+                  <button aria-label="新增內容" onClick={p.onAdd}>
                     <Plus />
                   </button>
                 )}
-                <button aria-label="KKT设置" onClick={() => setMenu(!menu)}>
+                <button aria-label="KKT設定" onClick={() => setMenu(!menu)}>
                   <Settings size={21} />
                 </button>
               </span>
@@ -248,10 +252,10 @@ export function MymyKakao(p: SkinProps) {
             {query !== "" && (
               <input
                 className="mymy-search"
-                aria-label="搜索KKT"
+                aria-label="搜尋KKT"
                 value={query.trimStart()}
                 onChange={(e) => setQuery(e.target.value || " ")}
-                placeholder="搜索"
+                placeholder="搜尋"
               />
             )}
           </div>
@@ -304,7 +308,7 @@ export function MymyKakao(p: SkinProps) {
           {menu && (
             <div className="mymy-local-menu">
               <strong>KakaoTalk</strong>
-              <p>作品内聊天</p>
+              <p>作品內聊天</p>
               <button onClick={() => setMenu(false)}>完成</button>
             </div>
           )}
@@ -323,15 +327,39 @@ export function MymyInstagram(p: SkinProps) {
     [selected, setSelected] = useState<Item | null>(null),
     [story, setStory] = useState(0),
     [draft, setDraft] = useState(""),
-    [pop, setPop] = useState("");
+    [pop, setPop] = useState(""),
+    [create, setCreate] = useState(false);
   const posts = p.items.filter(
       (i) => i.folder !== "私信" && i.meta.story !== "true",
     ),
-    stories = p.items.filter((i) => i.meta.story === "true"),
+    social = useSocial(),
+    localStories = (social ? storiesOf(social.state, "instagram") : []).map(
+      (s) =>
+        makeItem({
+          id: s.id,
+          title: "快拍",
+          body: s.body,
+          sender: s.own ? p.owner || "机主" : s.author,
+          time: s.time,
+          kind: s.media ? "image" : "text",
+          media: s.media ?? "",
+          meta: { story: "true", local: "true", own: String(s.own) },
+        }),
+    ),
+    stories = [
+      // own stories first, like the real app
+      ...localStories.filter((s) => s.meta.own === "true"),
+      ...localStories.filter((s) => s.meta.own !== "true"),
+      ...p.items.filter((i) => i.meta.story === "true"),
+    ],
     dms = p.items.filter((i) => i.folder === "私信"),
     active = stories[story - 1];
   const toggle = (id: string, values: string[], set: (v: string[]) => void) =>
     set(values.includes(id) ? values.filter((v) => v !== id) : [...values, id]);
+  useEffect(() => {
+    // next/prev and auto-advance also mark the shown story as viewed
+    if (active && !seen.includes(active.id)) setSeen([...seen, active.id]);
+  }, [active?.id]);
   useEffect(() => {
     if (!active) return;
     const t = setTimeout(
@@ -363,7 +391,7 @@ export function MymyInstagram(p: SkinProps) {
           </button>
           <small>{i.meta.location || i.time}</small>
         </div>
-        <button aria-label="帖子详情" onClick={() => openPost(i)}>
+        <button aria-label="帖子詳情" onClick={() => openPost(i)}>
           <MoreHorizontal />
         </button>
       </header>
@@ -385,7 +413,7 @@ export function MymyInstagram(p: SkinProps) {
       </div>
       <div className="iga">
         <button
-          aria-label={"点赞" + i.title}
+          aria-label={"點贊" + i.title}
           aria-pressed={liked.includes(i.id)}
           onClick={() => toggle(i.id, liked, setLiked)}
         >
@@ -395,7 +423,7 @@ export function MymyInstagram(p: SkinProps) {
           />
         </button>
         <button
-          aria-label={"评论" + i.title}
+          aria-label={"評論" + i.title}
           onClick={() => {
             read(p, i);
             setSheet(i);
@@ -415,7 +443,7 @@ export function MymyInstagram(p: SkinProps) {
           <Bookmark fill={saved.includes(i.id) ? "currentColor" : "none"} />
         </button>
       </div>
-      <p className="lk2">{i.likes + (liked.includes(i.id) ? 1 : 0)} 次赞</p>
+      <p className="lk2">{i.likes + (liked.includes(i.id) ? 1 : 0)} 次贊</p>
       <button
         className="igc"
         onClick={() => {
@@ -425,7 +453,7 @@ export function MymyInstagram(p: SkinProps) {
         <b>{i.sender}</b> {i.body}
       </button>
       <button className="cmall" onClick={() => setSheet(i)}>
-        查看评论{" "}
+        檢視評論{" "}
         {i.comments.length +
           replies.filter((r) => r.startsWith(i.id + "\t")).length}
       </button>
@@ -437,7 +465,7 @@ export function MymyInstagram(p: SkinProps) {
       <div className="ig">
         <header className="igh">
           <button
-            aria-label={selected ? "返回Instagram动态" : "关闭当前App"}
+            aria-label={selected ? "返回Instagram動態" : "關閉當前App"}
             onClick={() => (selected ? setSelected(null) : p.onBack())}
           >
             <ArrowLeft />
@@ -445,7 +473,7 @@ export function MymyInstagram(p: SkinProps) {
           <span className="igl2">
             {selected ? "帖子" : tab === "主页" ? "Instagram" : tab}
           </span>
-          <button aria-label="打开私信" onClick={() => setTab("私信")}>
+          <button aria-label="開啟私信" onClick={() => setTab("私信")}>
             <Send />
           </button>
         </header>
@@ -454,10 +482,27 @@ export function MymyInstagram(p: SkinProps) {
           {!selected && tab === "主页" && (
             <>
               <div className="sts">
+                {social && !stories.some((s) => s.meta.own === "true") && (
+                  <button
+                    className="st"
+                    aria-label="新增你的快拍"
+                    onClick={() => setCreate(true)}
+                  >
+                    <span className="sr">
+                      <Avatar name={p.owner || "我"} />
+                      <i className="ig-story-plus">
+                        <Plus size={12} />
+                      </i>
+                    </span>
+                    <small>你的快拍</small>
+                  </button>
+                )}
                 {stories.map((s, n) => (
                   <button
                     className="st"
                     key={s.id}
+                    aria-label={`檢視${s.sender}的快拍${seen.includes(s.id) ? "（已看）" : "（未看）"}`}
+                    data-seen={seen.includes(s.id)}
                     onClick={() => openStory(n)}
                   >
                     <span
@@ -469,6 +514,7 @@ export function MymyInstagram(p: SkinProps) {
                   </button>
                 ))}
               </div>
+              <SocialFeed app="instagram" compose={false} />
               {posts.map(post)}
               {!posts.length && <Blank />}
             </>
@@ -484,11 +530,11 @@ export function MymyInstagram(p: SkinProps) {
                   </div>
                   <div>
                     <b>—</b>
-                    <small>粉丝</small>
+                    <small>粉絲</small>
                   </div>
                   <div>
                     <b>—</b>
-                    <small>关注</small>
+                    <small>關注</small>
                   </div>
                 </div>
               </div>
@@ -519,14 +565,15 @@ export function MymyInstagram(p: SkinProps) {
                 </button>
               ))}
               {!dms.length && <Blank />}
+              <LocalChatRoom app="instagram" />
             </>
           )}
           {!selected && tab === "搜索" && (
             <>
               <input
                 className="mymy-search"
-                aria-label="搜索Instagram"
-                placeholder="搜索"
+                aria-label="搜尋Instagram"
+                placeholder="搜尋"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
               />
@@ -537,35 +584,47 @@ export function MymyInstagram(p: SkinProps) {
           )}
         </div>
         <nav className="mymy-ig-nav">
-          {[Home, Search, Send, User].map((Icon, n) => (
+          {[Home, Search, Plus, Send, User].map((Icon, n) =>
+            Icon === Plus ? (
+              <button
+                key="create"
+                className="ig-create-tab"
+                aria-label="建立"
+                aria-expanded={create}
+                onClick={() => setCreate(true)}
+              >
+                <Plus />
+              </button>
+            ) : (
             <button
               key={n}
-              aria-label={["主页", "搜索", "私信", "个人主页"][n]}
+              aria-label={["主页", "搜索", "", "私信", "个人主页"][n]}
               aria-pressed={
-                !selected && tab === ["主页", "搜索", "私信", "个人主页"][n]
+                !selected && tab === ["主页", "搜索", "", "私信", "个人主页"][n]
               }
               onClick={() => {
                 setSelected(null);
-                setTab(["主页", "搜索", "私信", "个人主页"][n]);
+                setTab(["主页", "搜索", "", "私信", "个人主页"][n]);
               }}
             >
               <Icon />
             </button>
-          ))}
+            ),
+          )}
         </nav>
       </div>
       {sheet && (
         <div className="kzcs">
           <button
             className="kzbk"
-            aria-label="关闭评论"
+            aria-label="關閉評論"
             onClick={() => setSheet(null)}
           />
-          <section className="kzsh" role="dialog" aria-label="Instagram评论">
+          <section className="kzsh" role="dialog" aria-label="Instagram評論">
             <div className="mymy-sheet-handle" />
             <header>
-              <b>评论</b>
-              <button aria-label="关闭评论面板" onClick={() => setSheet(null)}>
+              <b>評論</b>
+              <button aria-label="關閉評論面板" onClick={() => setSheet(null)}>
                 <X />
               </button>
             </header>
@@ -593,20 +652,33 @@ export function MymyInstagram(p: SkinProps) {
               }}
             >
               <input
-                aria-label="添加评论"
+                aria-label="新增評論"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder="添加评论"
+                placeholder="新增評論"
                 maxLength={500}
               />
-              <button>发布</button>
+              <button>發佈</button>
             </form>
           </section>
         </div>
       )}
+      {create && social && (
+        <IgCreateSheet
+          close={() => setCreate(false)}
+          publish={(kind, body, media) => {
+            social.publish("instagram", body, { kind, media });
+            setCreate(false);
+            setSelected(null);
+            setTab("主页");
+          }}
+        />
+      )}
       {active && (
         <div
           className="mymy-story"
+          role="dialog"
+          aria-label={`${active.sender}的快拍`}
           onPointerDown={(e) => {
             const box = e.currentTarget.getBoundingClientRect();
             const next =
@@ -616,14 +688,19 @@ export function MymyInstagram(p: SkinProps) {
         >
           <div className="mymy-story-bars">
             {stories.map((s, n) => (
-              <i key={s.id} className={n < story ? "seen" : ""} />
+              <i
+                key={s.id}
+                className={
+                  n < story - 1 ? "seen" : n === story - 1 ? "current" : ""
+                }
+              />
             ))}
           </div>
           <header>
             <Avatar name={active.sender} src={active.avatar} />
             <b>{active.sender}</b>
             <button
-              aria-label="关闭快拍"
+              aria-label="關閉快拍"
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => setStory(0)}
             >
@@ -661,11 +738,11 @@ export function MymyX(p: SkinProps) {
     >
       <div className="kzxw">
         <header className="kzxh">
-          <button aria-label="关闭当前App" onClick={p.onBack}>
+          <button aria-label="關閉當前App" onClick={p.onBack}>
             <ArrowLeft />
           </button>
           <div className="kzxlg">𝕏</div>
-          <button aria-label="切换X外观" onClick={() => setDark(!dark)}>
+          <button aria-label="切換X外觀" onClick={() => setDark(!dark)}>
             <User />
           </button>
         </header>
@@ -683,10 +760,10 @@ export function MymyX(p: SkinProps) {
         {tab === "搜索" && (
           <input
             className="mymy-search"
-            aria-label="搜索X"
+            aria-label="搜尋X"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索"
+            placeholder="搜尋"
           />
         )}
         <div className="kzxfd">
@@ -717,7 +794,7 @@ export function MymyX(p: SkinProps) {
                   {i.media && (
                     <button
                       className="kzxv"
-                      aria-label="打开媒体"
+                      aria-label="開啟媒體"
                       onClick={() => p.onItem(i)}
                     >
                       <Media item={i} />
@@ -725,14 +802,14 @@ export function MymyX(p: SkinProps) {
                   )}
                   <div className="kzxac">
                     <button
-                      aria-label={"评论" + i.title}
+                      aria-label={"評論" + i.title}
                       onClick={() => p.onItem(i)}
                     >
                       <MessageCircle />
                       {i.comments.length}
                     </button>
                     <button
-                      aria-label={"转发" + i.title}
+                      aria-label={"轉發" + i.title}
                       aria-pressed={reposts.includes(i.id)}
                       onClick={() => toggle(i.id, reposts, setReposts)}
                     >
@@ -740,7 +817,7 @@ export function MymyX(p: SkinProps) {
                       {reposts.includes(i.id) ? 1 : 0}
                     </button>
                     <button
-                      aria-label={"点赞" + i.title}
+                      aria-label={"點贊" + i.title}
                       aria-pressed={isLiked(i.id)}
                       onClick={() => {
                         toggle(i.id, likes, setLikes);

@@ -64,6 +64,10 @@ import {
 } from "./schema";
 import { dispatch, choose, visible, advance } from "./engine";
 import { db } from "./persistence";
+import { SocialProvider } from "./social/context";
+import { readSocial, socialItems } from "./social/model";
+import "./social/social.css";
+import { useWallpaper } from "./social/wallpaper";
 export function AppIcon({
   id,
   name,
@@ -71,6 +75,7 @@ export function AppIcon({
   custom = "",
   date,
   time,
+  badge = 0,
 }: {
   id: string;
   name?: string;
@@ -78,15 +83,21 @@ export function AppIcon({
   custom?: string;
   date?: string;
   time?: string;
+  badge?: number;
 }) {
   const a = getApp(id);
   const Icon = a.icon;
   return (
     <span className={`app-icon-wrap ${small ? "small" : ""}`}>
       <span className="app-icon" style={{ background: a.color }}>
+        {badge > 0 && (
+          <span className="social-unread" aria-label={`${badge}條未讀`}>
+            {badge > 99 ? "99+" : badge}
+          </span>
+        )}
         {custom ? (
           safeMedia(custom) ? (
-            <img src={safeMedia(custom)} alt="自定义图标" />
+            <img src={safeMedia(custom)} alt="自定義圖示" />
           ) : (
             <span>{custom.slice(0, 2)}</span>
           )
@@ -98,6 +109,68 @@ export function AppIcon({
       </span>
       {name && <span className="app-name">{name}</span>}
     </span>
+  );
+}
+function FolderOverlay(p: {
+  name: string;
+  apps: Work["apps"];
+  open: (id: string) => void;
+  close: () => void;
+  rename: (n: string) => void;
+  moveOut: (id: string) => void;
+  dissolve: () => void;
+  icon: (a: Work["apps"][number]) => React.ReactNode;
+}) {
+  const [edit, setEdit] = useState(false);
+  const [draft, setDraft] = useState(p.name);
+  return (
+    <div className="folder-overlay" onClick={p.close}>
+      {edit ? (
+        <form
+          className="folder-rename"
+          onClick={(e) => e.stopPropagation()}
+          onSubmit={(e) => {
+            e.preventDefault();
+            p.rename(draft);
+            setEdit(false);
+          }}
+        >
+          <input aria-label="資料夾新名稱" maxLength={80} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
+          <button disabled={!draft.trim()}>完成</button>
+        </form>
+      ) : (
+        <h2>{p.name}</h2>
+      )}
+      <div className="folder-apps" onClick={(e) => e.stopPropagation()}>
+        {p.apps.map((a) =>
+          edit ? (
+            <span key={a.id} className="folder-edit-app">
+              {p.icon(a)}
+              <button aria-label={"將" + a.name + "移出資料夾"} onClick={() => p.moveOut(a.id)}>
+                移出
+              </button>
+            </span>
+          ) : (
+            <button key={a.id} onClick={() => p.open(a.id)}>
+              {p.icon(a)}
+            </button>
+          ),
+        )}
+      </div>
+      <div className="folder-tools" onClick={(e) => e.stopPropagation()}>
+        <button className="glass-btn" onClick={() => setEdit(!edit)}>
+          {edit ? "完成編輯" : "編輯資料夾"}
+        </button>
+        {edit && (
+          <button className="glass-btn" onClick={p.dissolve}>
+            刪除資料夾（App放回桌面）
+          </button>
+        )}
+        <button className="glass-btn" onClick={p.close}>
+          關閉資料夾
+        </button>
+      </div>
+    </div>
   );
 }
 type PhoneProps = Omit<Parameters<typeof PhoneRuntime>[0], "deviceLayout">;
@@ -164,6 +237,7 @@ function PhoneRuntime({
   const [own, setOwn] = useState(() => initialRuntime(work));
   const [ready, setReady] = useState(creator || !!external);
   const [loadError, setLoadError] = useState("");
+  const wallpaper = useWallpaper(work.id, work.phone.wallpaper);
   useEffect(() => {
     const el = shell.current;
     if (!el) return;
@@ -274,6 +348,12 @@ function PhoneRuntime({
     setPanel("");
     onOpen?.(id);
     event("openApp", id);
+    const social = readSocial(runtimeRef.current.social);
+    if (!creator && social.unread[id]) {
+      const unread = { ...social.unread };
+      delete unread[id];
+      update({ ...runtimeRef.current, social: { ...social, unread } });
+    }
   };
   const installedApps = work.apps.filter((a) => a.installed);
   const apps = installedApps.filter((a) => a.visible);
@@ -309,16 +389,24 @@ function PhoneRuntime({
         (_, i) => i !== index,
       ),
     });
-  if (!ready) return <div className="phone-loading">正在恢复进度…</div>;
+  if (!ready) return <div className="phone-loading">正在恢復進度…</div>;
   return (
     <div
       ref={shell}
       style={{ "--phone-scale": deviceScale } as CSSProperties}
       className={`phone-shell ios18 ${work.phone.theme === "dark" ? "dark-phone" : ""}`}
     >
+      <SocialProvider
+        work={work}
+        runtime={() => runtimeRef.current}
+        update={update}
+        enabled={!creator}
+        openSettings={() => open("settings")}
+      >
       <KeyboardContext.Provider value={setKeyboard}>
         <div
-          className={`phone-screen wallpaper-${work.phone.wallpaper} ${locked ? "is-locked" : ""} ${app ? "in-app" : ""} ${keyboard ? "keyboard-open" : ""}`}
+          style={creator ? undefined : wallpaper.style}
+          className={`phone-screen ${creator ? "wallpaper-" + work.phone.wallpaper : wallpaper.className} ${locked ? "is-locked" : ""} ${app ? "in-app" : ""} ${keyboard ? "keyboard-open" : ""}`}
           data-app={app}
           onDragStart={(e) => e.preventDefault()}
           onPointerDown={(e) => {
@@ -449,6 +537,7 @@ function PhoneRuntime({
                   items={[
                     ...(work.data[app] ?? []),
                     ...(s.messages[app] ?? []),
+                    ...(creator ? [] : socialItems(readSocial(s.social), app)),
                   ]}
                   creator={creator}
                   state={s}
@@ -502,6 +591,7 @@ function PhoneRuntime({
                     custom={a.icon}
                     date={s.date || work.phone.date}
                     time={s.time}
+                    badge={small ? 0 : readSocial(s.social).unread[a.id]}
                   />
                 )}
                 clearApp={(id) =>
@@ -518,21 +608,38 @@ function PhoneRuntime({
             )}
           </AnimatePresence>
           {folder && (
-            <div className="folder-overlay" onClick={() => setFolder("")}>
-              <h2>{folder}</h2>
-              <div className="folder-apps" onClick={(e) => e.stopPropagation()}>
-                {apps
-                  .filter((a) => a.folder === folder)
-                  .map((a) => (
-                    <button key={a.id} onClick={() => open(a.id)}>
-                      <AppIcon id={a.id} name={a.name} custom={a.icon} />
-                    </button>
-                  ))}
-              </div>
-              <button className="glass-btn" onClick={() => setFolder("")}>
-                关闭文件夹
-              </button>
-            </div>
+            <FolderOverlay
+              name={folder}
+              apps={apps.filter((a) => a.folder === folder)}
+              open={open}
+              close={() => setFolder("")}
+              rename={(next) => {
+                const name = next.trim().slice(0, 80);
+                if (!name || name === folder) return;
+                deviceLayout.change((l) => {
+                  for (const a of l.apps) if (a.folder === folder) a.folder = name;
+                  l.order = l.order.map((k) => (k === "folder:" + folder ? "folder:" + name : k));
+                  delete l.positions["folder:" + folder];
+                });
+                setFolder(name);
+              }}
+              moveOut={(id) =>
+                deviceLayout.change((l) => {
+                  const a = l.apps.find((x) => x.id === id);
+                  if (a) a.folder = "";
+                })
+              }
+              dissolve={() => {
+                // Apps go back to the home screen; nothing is uninstalled.
+                deviceLayout.change((l) => {
+                  for (const a of l.apps) if (a.folder === folder) a.folder = "";
+                  l.order = l.order.filter((k) => k !== "folder:" + folder);
+                  delete l.positions["folder:" + folder];
+                });
+                setFolder("");
+              }}
+              icon={(a) => <AppIcon id={a.id} name={a.name} custom={a.icon} badge={readSocial(s.social).unread[a.id]} />}
+            />
           )}
           {panel === "control" && (
             <ControlCenter
@@ -546,7 +653,7 @@ function PhoneRuntime({
               className={`system-panel ${panel === "light" ? "flash-on" : ""}`}
             >
               <button className="panel-close" onClick={() => setPanel("")}>
-                关闭 <ChevronLeft size={14} />
+                關閉 <ChevronLeft size={14} />
               </button>
               {panel === "notification" ? (
                 <>
@@ -564,23 +671,23 @@ function PhoneRuntime({
                       onDismiss={dismissNotice}
                     />
                   ) : (
-                    <p>没有新通知</p>
+                    <p>沒有新通知</p>
                   )}
                 </>
               ) : panel === "search" ? (
                 <>
-                  <h2>搜索 App</h2>
+                  <h2>搜尋 App</h2>
                   <AppSearch apps={installedApps} open={open} />
                 </>
               ) : (
-                <h2>手电筒已打开</h2>
+                <h2>手電筒已開啟</h2>
               )}
             </div>
           )}
           {!creator && s.choices.length > 0 && !locked && (
             <div className="story-overlay">
-              <span className="eyebrow">故事来到一个岔路口</span>
-              <h3>你会如何选择？</h3>
+              <span className="eyebrow">故事來到一個岔路口</span>
+              <h3>你會如何選擇？</h3>
               {s.choices.map((c) => (
                 <button
                   key={c.target}
@@ -595,7 +702,7 @@ function PhoneRuntime({
           {!creator && s.endings.length > 0 && !locked && (
             <div className="story-overlay ending">
               <span className="eyebrow">ENDING · {s.endings.length}</span>
-              <h2>故事在这里停泊。</h2>
+              <h2>故事在這裡停泊。</h2>
               <p>{s.endings[s.endings.length - 1]}</p>
               <button
                 onClick={() => {
@@ -604,15 +711,15 @@ function PhoneRuntime({
                   setLocked(true);
                 }}
               >
-                重新开始
+                重新開始
               </button>
             </div>
           )}
           {!creator && s.incomingCall && (
             <div className="incoming-call-screen">
               <small>
-                {s.incomingCall.status === "ringing" ? "来电" : "通话中"} ·
-                作品内模拟
+                {s.incomingCall.status === "ringing" ? "來電" : "通話中"} ·
+                作品內模擬
               </small>
               <div className="incoming-avatar">
                 {s.incomingCall.caller.slice(0, 1)}
@@ -626,7 +733,7 @@ function PhoneRuntime({
                   return record?.kind === "audio" && safeMedia(record.media) ? (
                     <audio controls src={safeMedia(record.media)} />
                   ) : (
-                    <p>这是一通虚构来电。</p>
+                    <p>這是一通虛構來電。</p>
                   );
                 })()}
               <div className="incoming-actions">
@@ -649,7 +756,7 @@ function PhoneRuntime({
                 >
                   <PhoneIcon size={25} />
                   <span>
-                    {s.incomingCall.status === "ringing" ? "拒接" : "挂断"}
+                    {s.incomingCall.status === "ringing" ? "拒接" : "結束通話"}
                   </span>
                 </button>
                 {s.incomingCall.status === "ringing" && (
@@ -672,7 +779,7 @@ function PhoneRuntime({
                     }}
                   >
                     <PhoneIcon size={25} />
-                    <span>接听</span>
+                    <span>接聽</span>
                   </button>
                 )}
               </div>
@@ -753,7 +860,7 @@ function PhoneRuntime({
                     setContextApp("");
                   }}
                 >
-                  打开 App
+                  開啟 App
                 </button>
                 <button
                   onClick={() => {
@@ -761,7 +868,7 @@ function PhoneRuntime({
                     setPanel("search");
                   }}
                 >
-                  在 App 库中查看
+                  在 App 庫中檢視
                 </button>
                 <button onClick={() => setContextApp("")}>取消</button>
               </div>
@@ -794,6 +901,7 @@ function PhoneRuntime({
           <div className="hardware-reflection" />
         </div>
       </KeyboardContext.Provider>
+      </SocialProvider>
     </div>
   );
 }
@@ -810,7 +918,7 @@ function AppSearch({
       <input
         autoFocus
         value={q}
-        placeholder="App 名称"
+        placeholder="App 名稱"
         onChange={(e) => set(e.target.value)}
       />
       {apps
@@ -845,10 +953,10 @@ function Media({ item }: { item: Item }) {
       <span>
         {item.id.includes("ticket") ? "城南 / SOUTHBOUND" : "after the rain"}
       </span>
-      <strong>{item.id.includes("ticket") ? "09 · 01" : "雨 后"}</strong>
+      <strong>{item.id.includes("ticket") ? "09 · 01" : "雨 後"}</strong>
       <small>
         {item.id.includes("ticket")
-          ? "16:30 · 一张未完成的约定"
+          ? "16:30 · 一張未完成的約定"
           : "a little moment of quiet"}
       </small>
     </div>
@@ -925,10 +1033,10 @@ function AppContent({
       {detail.password && !creator && !unlocks.includes(detail.id) ? (
         <div className="locked-note">
           <LockKeyhole size={36} />
-          <h3>这条内容已锁定</h3>
+          <h3>這條內容已鎖定</h3>
           <input
             type="password"
-            placeholder="内容密码"
+            placeholder="內容密碼"
             value={pw}
             onChange={(e) => setPw(e.target.value)}
           />
@@ -941,7 +1049,7 @@ function AppContent({
               } else setPwError("密码不正确");
             }}
           >
-            解锁内容
+            解鎖內容
           </button>
           <small>{pwError}</small>
         </div>
@@ -984,7 +1092,7 @@ function AppContent({
     return (
       <>
         <div className="catalog-slot" hidden={!!detail}>
-          <Suspense fallback={<div className="catalog-loading">正在打开…</div>}>
+          <Suspense fallback={<div className="catalog-loading">正在開啟…</div>}>
             <Skin
               appId={app.id}
               owner={work.phone.owner}
@@ -1050,7 +1158,7 @@ function AppContent({
                     )
                     ?.focus()
           }
-          aria-label={creator ? "新增内容" : "搜索内容"}
+          aria-label={creator ? "新增內容" : "搜尋內容"}
         >
           {creator ? <Plus size={22} /> : <Search size={20} />}
         </button>
@@ -1092,7 +1200,7 @@ function AppContent({
                   ) : i.kind === "transfer" ? (
                     <span className="transfer">
                       ¥ {i.body}
-                      <small>虚构转账记录</small>
+                      <small>虛構轉賬記錄</small>
                     </span>
                   ) : (
                     i.body
@@ -1108,11 +1216,11 @@ function AppContent({
             ))}
           {creator ? (
             <button className="chat-compose" onClick={onAdd}>
-              ＋ 添加一条消息
+              ＋ 新增一條訊息
             </button>
           ) : (
             <div className="chat-compose muted">
-              根据剧情推进，互动回复将在这里出现。
+              根據劇情推進，互動回覆將在這裡出現。
             </div>
           )}
         </div>
@@ -1124,7 +1232,7 @@ function AppContent({
             <div className="phone-search">
               <Search size={15} />
               <input
-                placeholder={`搜索${name}`}
+                placeholder={`搜尋${name}`}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
@@ -1158,14 +1266,14 @@ function AppContent({
             <>
               <div className="media-heading">
                 <h1>{tab}</h1>
-                <p>{filtered.length} 个故事片段</p>
+                <p>{filtered.length} 個故事片段</p>
               </div>
               <div className="media-grid">
                 {filtered.map((i) => (
                   <button key={i.id} onClick={() => read(i)}>
                     <Media item={i} />
                     <span>
-                      {i.title} {creator && i.hidden ? "· 隐藏" : ""}
+                      {i.title} {creator && i.hidden ? "· 隱藏" : ""}
                     </span>
                   </button>
                 ))}
@@ -1182,7 +1290,7 @@ function AppContent({
                     <strong>{i.sender}</strong>
                     <small>{i.time}</small>
                   </div>
-                  <button aria-label="查看帖子详情" onClick={() => read(i)}>
+                  <button aria-label="檢視帖子詳情" onClick={() => read(i)}>
                     <MoreHorizontal size={20} />
                   </button>
                 </div>
@@ -1191,7 +1299,7 @@ function AppContent({
                 </button>
                 <div className="post-actions">
                   <button
-                    aria-label="虚构点赞"
+                    aria-label="虛構點贊"
                     onClick={() =>
                       setLikes(
                         likes.includes(i.id)
@@ -1205,11 +1313,11 @@ function AppContent({
                       fill={likes.includes(i.id) ? "#d67670" : "none"}
                     />
                   </button>
-                  <button aria-label="查看评论" onClick={() => read(i)}>
+                  <button aria-label="檢視評論" onClick={() => read(i)}>
                     <MessageCircle size={22} />
                   </button>
                   <small>
-                    {i.likes + (likes.includes(i.id) ? 1 : 0)} 次虚构喜欢
+                    {i.likes + (likes.includes(i.id) ? 1 : 0)} 次虛構喜歡
                   </small>
                 </div>
                 <button className="post-text" onClick={() => read(i)}>
@@ -1250,25 +1358,25 @@ function AppContent({
           {!filtered.length && app.engine !== "messaging" && (
             <div className="empty-app">
               <app.icon size={36} />
-              <h3>这一页还很安静</h3>
+              <h3>這一頁還很安靜</h3>
               <p>
                 {creator
-                  ? "添加属于这个 App 的故事内容。"
-                  : "暂时没有可浏览的内容。"}
+                  ? "新增屬於這個 App 的故事內容。"
+                  : "暫時沒有可瀏覽的內容。"}
               </p>
             </div>
           )}
           {creator && (
             <button className="phone-add" onClick={onAdd}>
               <Plus size={15} />
-              添加
+              新增
               {app.engine === "messaging"
                 ? "聊天"
                 : app.engine === "social"
                   ? "帖子"
                   : app.engine === "media"
                     ? "素材"
-                    : "内容"}
+                    : "內容"}
             </button>
           )}
         </div>

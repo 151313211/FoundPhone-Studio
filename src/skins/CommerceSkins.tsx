@@ -34,14 +34,14 @@ export function AlipaySkin(p: Props) {
         <div>
           <button onClick={() => setTab("账单")}>
             <Receipt size={28} />
-            账单
+            賬單
           </button>
           <button onClick={() => setTab("卡包")}>
             <Ticket size={28} />
             卡包
           </button>
         </div>
-        <small>作品内的虚构支付记录</small>
+        <small>作品內的虛構支付記錄</small>
       </div>
       <div className="catalog-scroll">
         <SearchBox value={q} set={setQ} />
@@ -104,7 +104,7 @@ export function TaobaoSkin(p: Props) {
     <div className="catalog-skin taobao-ui">
       <Header p={p} />
       <div className="taobao-search">
-        <SearchBox value={q} set={setQ} placeholder="搜索商品或订单" />
+        <SearchBox value={q} set={setQ} placeholder="搜尋商品或訂單" />
       </div>
       <div className="catalog-scroll">
         {tab === "商品" ? (
@@ -185,7 +185,7 @@ export function DeliverySkin(p: Props) {
         <MapPin size={18} />
         <strong>{meta(items[0], "address", "作品配送地址")}</strong>
       </div>
-      <SearchBox value={q} set={setQ} placeholder="搜索商家或订单" />
+      <SearchBox value={q} set={setQ} placeholder="搜尋商家或訂單" />
       <div className="catalog-scroll">
         {tab === "商家"
           ? list.map((i) => (

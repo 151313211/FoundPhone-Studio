@@ -1,3 +1,5 @@
+import { useSocial } from "../social/context";
+import { LocalChatRoom, SocialFeed } from "../social/ui";
 import { useState } from "react";
 import {
   Home,
@@ -30,6 +32,7 @@ import { makeItem, type Item } from "../schema";
 import { useSkinState } from "../skinState";
 import "./threads-reference.css";
 export function ThreadsReference(p: SkinProps) {
+  const social = useSocial();
   const [tab, setTab] = useSkinState<string>(p, "threads-tab", "首页"),
     [liked, setLiked] = useSkinState<string[]>(p, "threads-liked", []),
     [saved, setSaved] = useSkinState<string[]>(p, "threads-saved", []),
@@ -82,7 +85,7 @@ export function ThreadsReference(p: SkinProps) {
           <b>{i.sender}</b>
           <span>{i.time.slice(-5)}</span>
           <button
-            aria-label="帖子选项"
+            aria-label="帖子選項"
             onClick={() => {
               setSelected(i);
               setOptions(true);
@@ -97,7 +100,7 @@ export function ThreadsReference(p: SkinProps) {
         </button>
         <div className="tr-actions">
           <button
-            aria-label={"喜欢" + i.title}
+            aria-label={"喜歡" + i.title}
             aria-pressed={liked.includes(i.id)}
             onClick={() => toggle(i.id, liked, setLiked)}
           >
@@ -107,12 +110,12 @@ export function ThreadsReference(p: SkinProps) {
             />
             {i.likes + (liked.includes(i.id) ? 1 : 0) || ""}
           </button>
-          <button aria-label={"回复" + i.title} onClick={() => open(i)}>
+          <button aria-label={"回覆" + i.title} onClick={() => open(i)}>
             <MessageCircleIcon />
             {i.comments.length || ""}
           </button>
           <button
-            aria-label={"转发" + i.title}
+            aria-label={"轉發" + i.title}
             onClick={() => toggle(i.id, saved, setSaved)}
           >
             <Repeat2 />
@@ -167,12 +170,12 @@ export function ThreadsReference(p: SkinProps) {
               }}
             >
               <input
-                aria-label="Threads回复"
-                placeholder="回复串文"
+                aria-label="Threads回覆"
+                placeholder="回覆串文"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
               />
-              <button>发送</button>
+              <button>傳送</button>
             </form>
           </>
         ) : (
@@ -185,7 +188,7 @@ export function ThreadsReference(p: SkinProps) {
               {tab === "首页" ? (
                 <>
                   <button
-                    aria-label="打开Threads菜单"
+                    aria-label="開啟Threads選單"
                     onClick={() => setSide(true)}
                   >
                     <Menu />
@@ -206,7 +209,7 @@ export function ThreadsReference(p: SkinProps) {
                     />
                   </svg>
                   <button
-                    aria-label="搜索Threads"
+                    aria-label="搜尋Threads"
                     onClick={() => setTab("搜索")}
                   >
                     <Search />
@@ -216,11 +219,11 @@ export function ThreadsReference(p: SkinProps) {
                 <>
                   <h1>
                     {tab === "消息"
-                      ? "消息"
+                      ? "訊息"
                       : tab === "动态"
-                        ? "动态"
+                        ? "動態"
                         : tab === "个人主页"
-                          ? p.owner || "机主"
+                          ? p.owner || "機主"
                           : tab}
                   </h1>
                   {(tab === "消息" || tab === "动态") && <BellOff />}
@@ -237,8 +240,8 @@ export function ThreadsReference(p: SkinProps) {
               <label className="tr-search">
                 <Search size={18} />
                 <input
-                  aria-label="搜索Threads内容"
-                  placeholder="搜索"
+                  aria-label="搜尋Threads內容"
+                  placeholder="搜尋"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
@@ -260,6 +263,8 @@ export function ThreadsReference(p: SkinProps) {
                 ))}
               </nav>
             )}
+            {tab === "首页" && <SocialFeed app="threads" compose={false} />}
+            {tab === "消息" && <LocalChatRoom app="threads" />}
             {tab === "首页" &&
               feed
                 .filter((i) =>
@@ -299,7 +304,7 @@ export function ThreadsReference(p: SkinProps) {
                 ))}
             {tab === "动态" && (
               <>
-                <h3 className="tr-section">过去 7 天</h3>
+                <h3 className="tr-section">過去 7 天</h3>
                 {activities
                   .filter((i) =>
                     filter === "关注"
@@ -324,7 +329,7 @@ export function ThreadsReference(p: SkinProps) {
                       </div>
                     </div>
                   ))}
-                {!activities.length && <p className="tr-empty">暂无动态</p>}
+                {!activities.length && <p className="tr-empty">暫無動態</p>}
               </>
             )}
             {tab === "个人主页" && (
@@ -342,7 +347,7 @@ export function ThreadsReference(p: SkinProps) {
             )}
             {((tab === "消息" && !messages.length) ||
               (tab === "首页" && !feed.length)) && (
-              <p className="tr-empty">暂无内容</p>
+              <p className="tr-empty">暫無內容</p>
             )}
           </>
         )}
@@ -387,9 +392,9 @@ export function ThreadsReference(p: SkinProps) {
         <div className="tr-side-cover" onClick={() => setSide(false)}>
           <aside className="tr-side" onClick={(e) => e.stopPropagation()}>
             <header>
-              <b>动态</b>
+              <b>動態</b>
               <button
-                aria-label="关闭Threads菜单"
+                aria-label="關閉Threads選單"
                 onClick={() => setSide(false)}
               >
                 <X />
@@ -442,7 +447,7 @@ export function ThreadsReference(p: SkinProps) {
               取消
             </button>
             <b>新建串文</b>
-            <button aria-label="串文选项" onClick={() => setOptions(!options)}>
+            <button aria-label="串文選項" onClick={() => setOptions(!options)}>
               <MoreHorizontal />
             </button>
           </header>
@@ -450,35 +455,36 @@ export function ThreadsReference(p: SkinProps) {
             <Avatar name={p.owner || "机主"} />
             <div>
               <b>{p.owner}</b>
-              <span className="tr-muted"> › 社群或话题</span>
+              <span className="tr-muted"> › 社群或話題</span>
               <textarea
-                aria-label="串文内容"
-                placeholder="有什么新鲜事吗？"
+                aria-label="串文內容"
+                placeholder="有什麼新鮮事嗎？"
                 value={draft}
                 inputMode="none"
                 onFocus={() => setKeyboard(true)}
                 onChange={(e) => setDraft(e.target.value)}
                 maxLength={2000}
               />
-              <p className="tr-muted">添加到串文</p>
+              <p className="tr-muted">新增到串文</p>
             </div>
           </div>
           <div className="tr-compose-actions">
             <button onClick={() => setOptions(!options)}>
               <SlidersHorizontal size={21} />
-              帖子选项
+              帖子選項
             </button>
             <button
               disabled={!draft.trim()}
               onClick={() => {
-                setPosts([draft.trim(), ...posts]);
+                if (social) social.post("threads", draft);
+                else setPosts([draft.trim(), ...posts]);
                 setDraft("");
                 setCompose(false);
                 setKeyboard(false);
                 setTab("首页");
               }}
             >
-              发布
+              發佈
             </button>
           </div>
           {keyboard && (
@@ -495,7 +501,7 @@ export function ThreadsReference(p: SkinProps) {
                   </button>
                 ))}
                 <button
-                  aria-label="收起串文键盘"
+                  aria-label="收起串文鍵盤"
                   onClick={() => setKeyboard(false)}
                 >
                   ⌄
@@ -508,7 +514,7 @@ export function ThreadsReference(p: SkinProps) {
                 <div className="tr-key-row" key={n}>
                   {n === 2 && (
                     <button
-                      aria-label="大写"
+                      aria-label="大寫"
                       aria-pressed={shift}
                       onClick={() => setShift(!shift)}
                     >
@@ -522,7 +528,7 @@ export function ThreadsReference(p: SkinProps) {
                   ))}
                   {n === 2 && (
                     <button
-                      aria-label="删除串文字符"
+                      aria-label="刪除串文字元"
                       onClick={() => setDraft(draft.slice(0, -1))}
                     >
                       <Delete />
@@ -545,7 +551,7 @@ export function ThreadsReference(p: SkinProps) {
                   {" "}
                 </button>
                 <button
-                  aria-label="换行"
+                  aria-label="換行"
                   onClick={() => setDraft(draft + "\n")}
                 >
                   <CornerDownLeft />
@@ -561,8 +567,8 @@ export function ThreadsReference(p: SkinProps) {
       )}
       {options && (
         <div className="tr-options">
-          <b>帖子选项</b>
-          <p>所有人可以回复</p>
+          <b>帖子選項</b>
+          <p>所有人可以回覆</p>
           <button onClick={() => setOptions(false)}>完成</button>
         </div>
       )}
