@@ -1,0 +1,247 @@
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, BookOpen, Check, ChevronRight, Heart, Loader2, Plus, Search, Settings, Trash2, X } from "lucide-react";
+import { loadAi, storyEndpoint, requestMainlineTurn } from "./social/api";
+import { worldBookPrompt } from "./social/worldbook";
+import "./mainline.css";
+
+type Character = { id: string; name: string; intro: string; personality: string; relation: string; boundaries: string; initialAffinity: number; min: number; max: number; note: string };
+type Stat = { id: string; name: string; initial: number; min: number; max: number; description: string };
+type Script = { id: string; name: string; tagline: string; world: string; opening: string; extra: string; player: { name: string; identity: string; personality: string; background: string }; characters: Character[]; stats: Stat[]; updatedAt: number };
+type Round = { round: number | "序章"; action: string; narrative: string; at: string; statChanges: Record<string, number>; affinityChanges: Record<string, number>; favorite: boolean };
+type Save = { scriptId: string; startedAt: string; rounds: Round[]; stats: Record<string, number>; affinities: Record<string, number>; };
+type Page = "library" | "editor" | "confirm" | "play" | "records" | "round";
+const freshId = () => crypto.randomUUID();
+const scriptsKey = (workId: string) => `foundphone-mainline-scripts-v1:${workId}`;
+const savesKey = (workId: string) => `foundphone-mainline-saves-v1:${workId}`;
+function readList<T>(key: string, fallback: T): T {
+  try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; }
+}
+function emptyScript(owner: string): Script {
+  return { id: freshId(), name: "未命名劇本", tagline: "", world: "", opening: "", extra: "", player: { name: owner || "玩家", identity: "", personality: "", background: "" }, characters: [], stats: [], updatedAt: Date.now() };
+}
+async function importScriptFile(file: File, owner: string): Promise<Script> {
+  if (file.size > 2 * 1024 * 1024) throw Error("匯入檔案請小於 2 MB");
+  const text = await file.text();
+  const ext = file.name.toLowerCase().split(".").at(-1);
+  if (ext === "txt") {
+    if (!text.trim()) throw Error("TXT 檔案內容是空的");
+    const script = emptyScript(owner);
+    script.name = file.name.replace(/\\.txt$/i, "") || "TXT 匯入劇本";
+    script.extra = text.slice(0, 80_000);
+    return script;
+  }
+  if (ext !== "json") throw Error("請選擇 JSON 或 TXT 檔案");
+  let data: Record<string, unknown>;
+  try { const parsed: unknown = JSON.parse(text); if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw Error(); data = parsed as Record<string, unknown>; }
+  catch { throw Error("JSON 格式無效，請修正後再匯入"); }
+  const script = emptyScript(owner);
+  if (typeof data.name === "string") script.name = data.name.slice(0, 200);
+  if (typeof data.tagline === "string") script.tagline = data.tagline.slice(0, 1000);
+  if (typeof data.openingText === "string") script.opening = data.openingText.slice(0, 20_000);
+  if (typeof data.systemPrompt === "string") script.extra = data.systemPrompt.slice(0, 20_000);
+  if (Array.isArray(data.creationFields)) {
+    const fields = data.creationFields.filter((x): x is Record<string, unknown> => !!x && typeof x === "object");
+    const playerName = fields.find(f => f.id === "playerName");
+    if (playerName && typeof playerName.default === "string") script.player.name = playerName.default;
+    const notes = fields.filter(f => f.id !== "playerName").map(f => `開局欄位：${String(f.label ?? f.id ?? "未命名")}（${String(f.type ?? "text")}）${typeof f.default === "string" ? `；預設：${f.default}` : ""}${Array.isArray(f.options) ? `；選項：${f.options.map(String).join("、")}` : ""}`);
+    script.extra = [script.extra, ...notes].filter(Boolean).join("\\n").slice(0, 40_000);
+  }
+  if (Array.isArray(data.stats)) {
+    for (const [index, raw] of data.stats.entries()) {
+      if (!raw || typeof raw !== "object") continue;
+      const row = raw as Record<string, unknown>;
+      if (row.type === "bar") {
+        const initial = Number(row.start ?? 0), min = Number(row.min ?? 0), max = Number(row.max ?? 100);
+        script.stats.push({ id: typeof row.id === "string" ? row.id : `stat-${index + 1}`, name: String(row.label ?? row.name ?? `數值 ${index + 1}`), initial: Number.isFinite(initial) ? initial : 0, min: Number.isFinite(min) ? min : 0, max: Number.isFinite(max) ? max : 100, description: String(row.description ?? "") });
+      } else if (row.type === "relations" && Array.isArray(row.start)) {
+        for (const [j, rel] of row.start.entries()) {
+          if (!rel || typeof rel !== "object") continue;
+          const c = rel as Record<string, unknown>;
+          const value = Number(c.value ?? 0);
+          script.characters.push({ id: freshId(), name: String(c.name ?? `對象 ${j + 1}`), intro: "", personality: "", relation: "", boundaries: "", initialAffinity: Number.isFinite(value) ? value : 0, min: -100, max: 100, note: String(c.note ?? "") });
+        }
+      }
+    }
+  }
+  return script;
+}
+const blankSave = (script: Script): Save => ({ scriptId: script.id, startedAt: new Date().toISOString(), rounds: [], stats: Object.fromEntries(script.stats.map(s => [s.id, s.initial])), affinities: Object.fromEntries(script.characters.map(c => [c.id, c.initialAffinity])) });
+function status(script: Script, save?: Save) {
+  if (!save?.rounds.length) return "尚未開始";
+  const turns = save.rounds.filter(r => typeof r.round === "number").length;
+  return `進行中 · 第 ${turns + 1} 回合`;
+}
+function clamp(n: number, min: number, max: number) { return Math.max(min, Math.min(max, n)); }
+function cleanChangeRecord(input: Record<string, number>, allowed: Set<string>) { return Object.fromEntries(Object.entries(input).filter(([id, n]) => allowed.has(id) && Number.isFinite(n))); }
+
+export function MainlineApp({ workId, title, owner, close, openSettings }: { workId: string; title: string; owner: string; close: () => void; openSettings: () => void }) {
+  const [scripts, setScripts] = useState<Script[]>(() => readList(scriptsKey(workId), []));
+  const [saves, setSaves] = useState<Record<string, Save>>(() => readList(savesKey(workId), {}));
+  const [page, setPage] = useState<Page>("library");
+  const [selectedId, setSelectedId] = useState("");
+  const [draft, setDraft] = useState<Script | null>(null);
+  const [section, setSection] = useState("基本資料");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [action, setAction] = useState("");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "favorites">("all");
+  const [selectedRound, setSelectedRound] = useState<Round | null>(null);
+  useEffect(() => { try { localStorage.setItem(scriptsKey(workId), JSON.stringify(scripts)); } catch { setError("劇本儲存空間不足；請先匯出或清理內容。"); } }, [scripts, workId]);
+  useEffect(() => { try { localStorage.setItem(savesKey(workId), JSON.stringify(saves)); } catch { setError("遊玩存檔儲存失敗；目前頁面內容仍保留。"); } }, [saves, workId]);
+  const current = scripts.find(s => s.id === selectedId) ?? null;
+  const currentSave = current ? saves[current.id] : undefined;
+  const roundCount = currentSave?.rounds.filter(r => typeof r.round === "number").length ?? 0;
+  const changeDraft = (fn: (s: Script) => Script) => setDraft(old => old ? fn(structuredClone(old)) : old);
+  const startNew = () => { const s = emptyScript(owner); setScripts(old => [...old, s]); setSelectedId(s.id); setDraft(s); setSection("基本資料"); setPage("editor"); setError(""); };
+  const editScript = (s: Script, tab = "基本資料") => { setSelectedId(s.id); setDraft(structuredClone(s)); setSection(tab); setPage("editor"); setError(""); };
+  const saveDraft = () => { if (!draft) return; const saved = { ...draft, name: draft.name.trim() || "未命名劇本", updatedAt: Date.now() }; setScripts(old => old.map(s => s.id === saved.id ? saved : s)); setDraft(saved); setPage("library"); };
+  const removeScript = (s: Script) => {
+    const hasSave = !!saves[s.id]?.rounds.length;
+    if (!window.confirm(hasSave ? `「${s.name}」已有遊玩存檔。刪除劇本設定後，存檔會另外保留。要繼續嗎？` : `刪除草稿「${s.name}」？`)) return;
+    if (hasSave && !window.confirm("確認只刪除劇本設定、不刪除遊玩存檔？若要連存檔一起刪除，請再單獨確認。")) return;
+    setScripts(old => old.filter(x => x.id !== s.id));
+    if (hasSave && window.confirm("是否也要刪除這個劇本的遊玩存檔？此動作無法復原。")) setSaves(old => { const next = { ...old }; delete next[s.id]; return next; });
+  };
+  const applyAI = async (isStart: boolean) => {
+    if (!current || busy) return;
+    const endpoint = storyEndpoint(loadAi());
+    if (!endpoint) { setError("尚未設定主線 API。草稿和輸入已保留，請先完成 API 設定後再試。 "); return; }
+    setBusy(true); setError("");
+    const before = isStart ? blankSave(current) : currentSave ?? blankSave(current);
+    const chosenAction = isStart ? "請依照劇本設定生成序章，先呈現開場場景與可供玩家回應的情境。" : action.trim();
+    if (!isStart && !chosenAction) { setError("先寫下你的行動再送出。"); setBusy(false); return; }
+    try {
+      const result = await requestMainlineTurn(endpoint, {
+        script: current,
+        action: chosenAction,
+        previousRounds: before.rounds.map(r => ({ round: r.round, action: r.action, narrative: r.narrative })),
+        currentStats: before.stats,
+        currentAffinities: before.affinities,
+        worldBook: worldBookPrompt(workId),
+      });
+      const statChanges = cleanChangeRecord(result.statChanges, new Set(current.stats.map(s => s.id)));
+      const affinityChanges = cleanChangeRecord(result.affinityChanges, new Set(current.characters.map(c => c.id)));
+      const next: Save = structuredClone(before);
+      const round: Round = {
+        round: isStart ? "序章" : roundCount + 1,
+        action: isStart ? "序章開場" : chosenAction,
+        narrative: result.narrative,
+        at: new Date().toISOString(),
+        statChanges,
+        affinityChanges,
+        favorite: false,
+      };
+      for (const s of current.stats) if (statChanges[s.id] !== undefined) next.stats[s.id] = clamp((next.stats[s.id] ?? s.initial) + statChanges[s.id], s.min, s.max);
+      for (const c of current.characters) if (affinityChanges[c.id] !== undefined) next.affinities[c.id] = clamp((next.affinities[c.id] ?? c.initialAffinity) + affinityChanges[c.id], c.min, c.max);
+      next.rounds.push(round);
+      setSaves(old => ({ ...old, [current.id]: next }));
+      setAction(""); setPage("play");
+    } catch (e) { setError(e instanceof Error ? e.message : "生成失敗；草稿和存檔未被清除，可稍後重試。"); }
+    finally { setBusy(false); }
+  };
+  const toggleFavorite = (round: Round) => {
+    if (!current || !currentSave) return;
+    const next = structuredClone(currentSave);
+    const found = next.rounds.find(r => r.at === round.at);
+    if (found) found.favorite = !found.favorite;
+    setSaves(old => ({ ...old, [current.id]: next }));
+    setSelectedRound(found ?? null);
+  };
+  const foundRounds = useMemo(() => {
+    if (!currentSave) return [];
+    const q = query.trim().toLocaleLowerCase();
+    return currentSave.rounds.filter(r => (filter !== "favorites" || r.favorite) && (!q || `${r.round} ${r.action} ${r.narrative}`.toLocaleLowerCase().includes(q)));
+  }, [currentSave, query, filter]);
+  const input = (label: string, value: string, set: (v: string) => void, placeholder = "", long = false) => <label className="ml-field"><span>{label}</span>{long ? <textarea rows={3} value={value} placeholder={placeholder} onChange={e => set(e.target.value)} /> : <input value={value} placeholder={placeholder} onChange={e => set(e.target.value)} />}</label>;
+  const top = (label: string, back: () => void) => <header className="ml-top"><button onClick={back} aria-label="返回"><ArrowLeft size={18}/></button><strong>{label}</strong><button onClick={close} aria-label="關閉主線"><X size={19}/></button></header>;
+  return <div className="mainline-app">
+    {page === "library" && <>
+      {top("主線劇本庫", close)}
+      <p className="ml-note">點進主線只會開啟劇本庫，不會呼叫 API。每本劇本的遊玩進度各自保存。</p>
+      <div className="ml-library-actions">
+        <button className="ml-primary" onClick={startNew}><Plus size={17}/> 新增空白劇本</button>
+        <label className="ml-secondary ml-import"><BookOpen size={15}/> 匯入劇本 JSON／TXT<input type="file" accept=".json,.txt,application/json,text/plain" aria-label="匯入劇本 JSON 或 TXT" onChange={async e=>{const file=e.currentTarget.files?.[0];if(!file)return;try{const s=await importScriptFile(file,owner);setScripts(old=>[...old,s]);setSelectedId(s.id);setDraft(s);setSection("基本資料");setPage("editor");setError("");}catch(err){setError(err instanceof Error?err.message:"匯入失敗");}finally{e.currentTarget.value="";}}}/></label>
+      </div>
+      {error && page === "library" && <p className="ml-error" role="alert">{error}</p>}
+      {!scripts.length && <div className="ml-empty"><BookOpen size={28}/><strong>還沒有劇本</strong><span>新增空白劇本後再填寫設定，不會自動生成故事。</span></div>}
+      <div className="ml-list">{scripts.map(s => <article className="ml-card" key={s.id}>
+        <div className="ml-card-head"><div><strong>{s.name}</strong><small>{s.tagline || "尚未填寫簡介"}</small></div><span className="ml-status">{status(s, saves[s.id])}</span></div>
+        <div className="ml-card-actions"><button onClick={() => editScript(s)}>編輯設定</button><button onClick={() => { setSelectedId(s.id); setPage("confirm"); setError(""); }}>{saves[s.id]?.rounds.length ? "繼續主線" : "開始主線"}</button><button className="ml-danger" aria-label="刪除劇本" onClick={() => removeScript(s)}><Trash2 size={15}/></button></div>
+      </article>)}</div>
+      <div className="ml-footer"><span>{title}</span><button onClick={() => { close(); openSettings(); }}><Settings size={14}/> API 設定</button></div>
+    </>}
+    {page === "editor" && draft && <>
+      {top("編輯劇本", () => setPage("library"))}
+      <div className="ml-tabs">{["基本資料", "玩家", "攻略角色", "通用數值"].map(t => <button key={t} className={section === t ? "active" : ""} onClick={() => setSection(t)}>{t}</button>)}</div>
+      <div className="ml-editor">
+        {section === "基本資料" && <>
+          {input("劇本名稱", draft.name, v => changeDraft(s => ({...s,name:v})), "輸入名稱")}
+          {input("一句話簡介", draft.tagline, v => changeDraft(s => ({...s,tagline:v})), "可留空")}
+          {input("世界觀／背景", draft.world, v => changeDraft(s => ({...s,world:v})), "自行描述世界設定", true)}
+          {input("開局情境", draft.opening, v => changeDraft(s => ({...s,opening:v})), "填寫開場情境；留空也可以", true)}
+          {input("給 AI 的額外指示", draft.extra, v => changeDraft(s => ({...s,extra:v})), "例如語氣、節奏、禁忌", true)}
+        </>}
+        {section === "玩家" && <>
+          {input("名字／暱稱", draft.player.name, v => changeDraft(s => ({...s,player:{...s.player,name:v}})))}
+          {input("身分", draft.player.identity, v => changeDraft(s => ({...s,player:{...s.player,identity:v}})), "玩家身分")}
+          {input("性格", draft.player.personality, v => changeDraft(s => ({...s,player:{...s.player,personality:v}})), "玩家性格", true)}
+          {input("背景", draft.player.background, v => changeDraft(s => ({...s,player:{...s.player,background:v}})), "玩家背景", true)}
+        </>}
+        {section === "攻略角色" && <>
+          <p className="ml-hint">不會自動替你編寫角色故事；新增後自行填寫。好感度初始值與備註會保存於此劇本。</p>
+          {draft.characters.map((c,i) => <section className="ml-subcard" key={c.id}>
+            <div className="ml-subhead"><b>角色 {i+1}</b><button onClick={() => changeDraft(s => ({...s,characters:s.characters.filter(x=>x.id!==c.id)}))}><Trash2 size={14}/></button></div>
+            {input("姓名", c.name, v => changeDraft(s => ({...s,characters:s.characters.map(x=>x.id===c.id?{...x,name:v}:x)})))}
+            {input("基本介紹", c.intro, v => changeDraft(s => ({...s,characters:s.characters.map(x=>x.id===c.id?{...x,intro:v}:x)})), "", true)}
+            {input("性格", c.personality, v => changeDraft(s => ({...s,characters:s.characters.map(x=>x.id===c.id?{...x,personality:v}:x)})), "", true)}
+            {input("關係", c.relation, v => changeDraft(s => ({...s,characters:s.characters.map(x=>x.id===c.id?{...x,relation:v}:x)})))}
+            {input("互動限制", c.boundaries, v => changeDraft(s => ({...s,characters:s.characters.map(x=>x.id===c.id?{...x,boundaries:v}:x)})), "", true)}
+            <div className="ml-two">{["初始好感度", "下限", "上限"].map((label,k)=><label className="ml-field" key={label}><span>{label}</span><input type="number" value={[c.initialAffinity,c.min,c.max][k]} onChange={e=>{const n=Number(e.target.value);changeDraft(s=>({...s,characters:s.characters.map(x=>x.id===c.id?{...x,[k===0?"initialAffinity":k===1?"min":"max"]:n}:x)}))}}/></label>)}</div>
+            {input("關係備註", c.note, v => changeDraft(s => ({...s,characters:s.characters.map(x=>x.id===c.id?{...x,note:v}:x)})), "", true)}
+          </section>)}
+          <button className="ml-secondary" onClick={() => changeDraft(s => ({...s,characters:[...s.characters,{id:freshId(),name:"",intro:"",personality:"",relation:"",boundaries:"",initialAffinity:0,min:-100,max:100,note:""}]}))}><Plus size={15}/> 新增攻略角色</button>
+        </>}
+        {section === "通用數值" && <>
+          <p className="ml-hint">這裡設定數值名稱、初始值與範圍；遊玩中的變化由 AI 回覆，不提供手動調整目前值。</p>
+          {draft.stats.map((st,i)=><section className="ml-subcard" key={st.id}>
+            <div className="ml-subhead"><b>數值 {i+1}</b><button onClick={()=>changeDraft(s=>({...s,stats:s.stats.filter(x=>x.id!==st.id)}))}><Trash2 size={14}/></button></div>
+            {input("名稱",st.name,v=>changeDraft(s=>({...s,stats:s.stats.map(x=>x.id===st.id?{...x,name:v}:x)})))}
+            <div className="ml-two">{["初始值","下限","上限"].map((label,k)=><label className="ml-field" key={label}><span>{label}</span><input type="number" value={[st.initial,st.min,st.max][k]} onChange={e=>{const n=Number(e.target.value);changeDraft(s=>({...s,stats:s.stats.map(x=>x.id===st.id?{...x,[k===0?"initial":k===1?"min":"max"]:n}:x)}))}}/></label>)}</div>
+            {input("說明",st.description,v=>changeDraft(s=>({...s,stats:s.stats.map(x=>x.id===st.id?{...x,description:v}:x)})),"",true)}
+          </section>)}
+          <button className="ml-secondary" onClick={()=>changeDraft(s=>({...s,stats:[...s.stats,{id:freshId(),name:"",initial:0,min:0,max:100,description:""}]}))}><Plus size={15}/> 新增通用數值</button>
+        </>}
+      </div>
+      <div className="ml-sticky"><button className="ml-secondary" onClick={()=>setPage("library")}>取消</button><button className="ml-primary" onClick={saveDraft}><Check size={16}/> 儲存草稿</button></div>
+    </>}
+    {page === "confirm" && current && <>
+      {top("確認主線設定", () => setPage("library"))}
+      <p className="ml-note">這一步只檢查設定，不會呼叫 API。只有按下「確認並生成序章」才會開始生成。</p>
+      <section className="ml-review"><h2>{current.name}</h2><p>{current.tagline || "尚未填寫簡介"}</p><dl><dt>玩家</dt><dd>{current.player.name || "未命名"} · {current.player.identity || "未設定身分"}</dd><dt>攻略角色</dt><dd>{current.characters.length ? current.characters.map(c=>c.name || "未命名").join("、") : "尚未新增"}</dd><dt>通用數值</dt><dd>{current.stats.length ? current.stats.map(s=>s.name || "未命名").join("、") : "尚未新增"}</dd><dt>世界書</dt><dd>{worldBookPrompt(workId) ? "已匯入，會附加到 AI 請求" : "未匯入"}</dd></dl><button className="ml-secondary" onClick={()=>editScript(current)}>返回編輯</button></section>
+      {error && <p className="ml-error" role="alert">{error} <button onClick={()=>{close();openSettings();}}>設定 API</button></p>}
+      <button className="ml-primary ml-wide" disabled={busy} onClick={()=>currentSave?.rounds.length ? setPage("play") : void applyAI(true)}>{busy?<><Loader2 className="ml-spin" size={16}/> 劇情生成中，請稍後……</>:currentSave?.rounds.length?"繼續主線":"確認並生成序章"}</button>
+    </>}
+    {page === "play" && current && <>
+      {top(current.name, () => setPage("library"))}
+      <div className="ml-play-meta"><span>第 {roundCount+1} 回合</span><button onClick={()=>setPage("records")}>紀錄與收藏</button></div>
+      <div className="ml-play-scroll">
+        {!currentSave?.rounds.length && <div className="ml-empty">尚未生成序章。返回劇本庫，確認設定後開始。</div>}
+        {currentSave?.rounds.map(r=><article className="ml-round" key={r.at}><header><b>{r.round === "序章" ? "序章" : `第 ${r.round} 回合`}</b><button aria-label={r.favorite?"取消收藏":"收藏回合"} onClick={()=>toggleFavorite(r)}><Heart size={16} fill={r.favorite?"currentColor":"none"}/></button></header>{typeof r.round === "number" && <p className="ml-action"><b>玩家行動：</b>{r.action}</p>}<p className="ml-narrative">{r.narrative}</p></article>)}
+      </div>
+      {error && <p className="ml-error" role="alert">{error}</p>}
+      <div className="ml-compose"><textarea value={action} onChange={e=>setAction(e.target.value)} placeholder="描述你的行動……" rows={2}/><button className="ml-primary" disabled={busy||!action.trim()} onClick={()=>void applyAI(false)}>{busy?<Loader2 className="ml-spin" size={16}/>:"送出行動"}</button></div>
+      <div className="ml-values">{current.stats.map(st=><span key={st.id}>{st.name || "數值"} {currentSave?.stats[st.id] ?? st.initial}</span>)}{current.characters.map(c=><span key={c.id}>{c.name || "角色"} 好感 {currentSave?.affinities[c.id] ?? c.initialAffinity}</span>)}</div>
+    </>}
+    {page === "records" && current && <>
+      {top("主線紀錄", () => setPage("play"))}
+      <div className="ml-search"><Search size={16}/><input aria-label="搜尋劇情紀錄" value={query} onChange={e=>setQuery(e.target.value)} placeholder="搜尋玩家行動與劇情"/><button onClick={()=>setFilter(filter==="all"?"favorites":"all")}>{filter==="all"?"全部":"收藏"}</button></div>
+      {!foundRounds.length && <div className="ml-empty">{query ? "找不到符合的回合" : filter === "favorites" ? "還沒有收藏回合" : "尚無劇情紀錄"}</div>}
+      <div className="ml-list">{foundRounds.map(r=><button className="ml-record" key={r.at} onClick={()=>{setSelectedRound(r);setPage("round");}}><b>{r.round === "序章"?"序章":`第 ${r.round} 回合`}</b><span>{(r.action+" "+r.narrative).slice(0,110)}…</span><ChevronRight size={16}/></button>)}</div>
+    </>}
+    {page === "round" && current && selectedRound && <>
+      {top(selectedRound.round === "序章"?"序章":`第 ${selectedRound.round} 回合`,()=>setPage("records"))}
+      <article className="ml-round ml-round-detail"><header><small>{new Date(selectedRound.at).toLocaleString()}</small><button onClick={()=>toggleFavorite(selectedRound)}><Heart size={16} fill={selectedRound.favorite?"currentColor":"none"}/>{selectedRound.favorite?"已收藏":"收藏"}</button></header>{selectedRound.round!=="序章"&&<p className="ml-action"><b>玩家行動：</b>{selectedRound.action}</p>}<p className="ml-narrative">{selectedRound.narrative}</p><div className="ml-values">{Object.entries(selectedRound.statChanges).map(([id,n])=><span key={id}>{current.stats.find(x=>x.id===id)?.name || id} {n>0?"+":""}{n}</span>)}{Object.entries(selectedRound.affinityChanges).map(([id,n])=><span key={id}>{current.characters.find(x=>x.id===id)?.name || id} 好感 {n>0?"+":""}{n}</span>)}</div></article>
+    </>}
+  </div>;
+}

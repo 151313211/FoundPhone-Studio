@@ -214,6 +214,38 @@ export async function requestChatReply(
   return r.data.replies.map((x: { author?: string; body: string }) => ({ author: x.author ?? "", body: x.body }));
 }
 
+/** A confirmed mainline turn; this endpoint is never called by opening the library or editing drafts. */
+export async function requestMainlineTurn(
+  e: Endpoint,
+  ctx: {
+    script: unknown;
+    action: string;
+    previousRounds: { round: number | string; action: string; narrative: string }[];
+    currentStats: Record<string, number>;
+    currentAffinities: Record<string, number>;
+    worldBook?: string;
+  },
+  signal?: AbortSignal,
+): Promise<{ narrative: string; statChanges: Record<string, number>; affinityChanges: Record<string, number> }> {
+  const raw = await complete(e, [
+    {
+      role: "system",
+      content: `你是互動文字主線主持人，請全程使用繁體中文，尊重玩家劇本、人物設定與互動邊界。只補充劇本尚未設定的內容，不要覆蓋已填資料。根據玩家行動自然推進故事，不替玩家決定行動。只輸出 JSON：{"narrative":"劇情回覆","statChanges":{"數值ID":數字增減量},"affinityChanges":{"角色ID":數字增減量}}。沒有變化的項目可留空。數值變化必須是有限數字。${ctx.worldBook ? `\n\n【玩家匯入的世界書／劇情約束】\n${ctx.worldBook}` : ""}`,
+    },
+    {
+      role: "user",
+      content: JSON.stringify({劇本: ctx.script, 玩家行動: ctx.action, 前幾回合: ctx.previousRounds.slice(-8), 目前通用數值: ctx.currentStats, 目前好感度: ctx.currentAffinities}),
+    },
+  ], signal);
+  const parsed = z.object({
+    narrative: z.string().trim().min(1).max(20_000),
+    statChanges: z.record(z.string().max(80), z.number().finite()).default({}),
+    affinityChanges: z.record(z.string().max(80), z.number().finite()).default({}),
+  }).safeParse(json(raw));
+  if (!parsed.success) throw Error("主線 API 回傳格式無效；請確認模型能依 JSON 格式回覆");
+  return parsed.data;
+}
+
 /** Describes a sticker image (meaning + emotion) with the 讯息 API, OpenAI-style image_url. */
 export async function describeSticker(e: Endpoint, image: string, name: string, signal?: AbortSignal) {
   if (!/^data:image\/(png|jpeg|webp|gif);base64,/.test(image)) throw Error("貼圖圖片格式無效");

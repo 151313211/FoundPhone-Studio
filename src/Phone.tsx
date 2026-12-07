@@ -68,6 +68,7 @@ import { SocialProvider } from "./social/context";
 import { readSocial, socialItems } from "./social/model";
 import "./social/social.css";
 import { useWallpaper } from "./social/wallpaper";
+import { MainlineApp } from "./MainlineApp";
 export function AppIcon({
   id,
   name,
@@ -208,6 +209,7 @@ function PhoneRuntime({
   onRuntime?: (s: Runtime) => void;
 }) {
   const [app, setApp] = useState("");
+  const [mainlineOpen, setMainlineOpen] = useState(false);
   const [homeRequest, setHomeRequest] = useState(0);
   const [locked, setLocked] = useState(!creator);
   const [pinOpen, setPinOpen] = useState(false);
@@ -344,6 +346,13 @@ function PhoneRuntime({
       if (!recent.includes(id) && id !== app) appSnapshots.current.delete(id);
   };
   const open = (id: string) => {
+    if (id === "mainline") {
+      setApp("");
+      setFolder("");
+      setPanel("");
+      setMainlineOpen(true);
+      return;
+    }
     if (!work.apps.some((a) => a.id === id && a.installed)) return;
     setApp(id);
     setKeyboard(false);
@@ -459,6 +468,7 @@ function PhoneRuntime({
                 captureApp();
                 setPanel("switcher");
               } else {
+                setMainlineOpen(false);
                 setApp("");
                 setPanel("");
                 setFolder("");
@@ -884,6 +894,15 @@ function PhoneRuntime({
               {loadError}
             </button>
           )}
+          {mainlineOpen && (
+            <MainlineApp
+              workId={work.id}
+              title={work.title}
+              owner={work.phone.owner}
+              close={() => setMainlineOpen(false)}
+              openSettings={() => { setMainlineOpen(false); open("settings"); }}
+            />
+          )}
           <button
             className="home-indicator"
             aria-label="返回桌面"
@@ -896,6 +915,7 @@ function PhoneRuntime({
               captureApp();
               setHomeRequest((n) => n + 1);
               setKeyboard(false);
+              setMainlineOpen(false);
               setApp("");
               setFolder("");
               setPanel("");
