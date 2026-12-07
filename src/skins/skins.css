@@ -313,6 +313,7 @@
 .contact-self {
   display: flex;
   width: 100%;
+  justify-content: flex-start;
   gap: 12px;
   padding: 16px;
   align-items: center;
