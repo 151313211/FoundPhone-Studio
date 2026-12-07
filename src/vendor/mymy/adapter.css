@@ -570,6 +570,8 @@
 }
 .mymy-ui.mymy-x.x-reference-dark .kzxnav {
   height: 67px;
+  background: #000;
+  border-color: #2f3336;
 }
 .mymy-ui.mymy-x.x-reference-dark .kzxnav button {
   color: #e7e9ea;

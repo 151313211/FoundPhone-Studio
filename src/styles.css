@@ -3906,6 +3906,8 @@ label {
 }
 .wx-contact {
   font-size: 14px;
+  justify-content: flex-start;
+  text-align: left;
 }
 .wx-discovery {
   display: flex;
@@ -4930,4 +4932,11 @@ label {
 .incoming-actions > .decline-call > svg {
   background: #e34f58;
   transform: rotate(135deg);
+}
+/* Keep the black X canvas through the runtime-owned bottom safe area. */
+.app-screen:has(.mymy-x.x-reference-dark) {
+  background: #000;
+}
+.phone-screen:has(.mymy-x.x-reference-dark) .home-indicator {
+  color: #fff;
 }
