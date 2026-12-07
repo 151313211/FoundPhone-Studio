@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseStoryEvents, type StoryEvent } from "./model";
+import { parseStoryEvents, type MainlineSocialUpdate, type StoryEvent } from "./model";
 /**
  * Optional, player-configured AI endpoints (OpenAI-compatible
  * /chat/completions). Stored only in this browser, never in a story or save.
@@ -218,6 +218,7 @@ export async function requestChatReply(
 
 const mainlineApps = ["wechat", "qq", "weibo", "douyin", "bilibili"] as const;
 export type MainlineMessage = { characterId: string; app: typeof mainlineApps[number]; body: string };
+const mainlineAppIds = ["wechat", "qq", "weibo", "douyin", "bilibili", "twitter", "instagram", "threads", "tiktok", "facebook", "youtube", "line", "messenger", "discord"] as const;
 /** A confirmed mainline turn; this endpoint is never called by opening the library or editing drafts. */
 export async function requestMainlineTurn(
   e: Endpoint,
@@ -228,29 +229,35 @@ export async function requestMainlineTurn(
     currentStats: Record<string, number>;
     currentAffinities: Record<string, number>;
     linkedMessages?: { app: string; thread: string; author: string; body: string; own: boolean }[];
+    installedApps?: string[];
+    availablePosts?: { id: string; app: string; author: string; body: string }[];
+    dmInstructions?: string;
     worldBook?: string;
   },
   signal?: AbortSignal,
-): Promise<{ narrative: string; statChanges: Record<string, number>; affinityChanges: Record<string, number>; messages: MainlineMessage[] }> {
+): Promise<{ narrative: string; choices: string[]; statChanges: Record<string, number>; affinityChanges: Record<string, number>; messages: MainlineMessage[]; appUpdates: MainlineSocialUpdate[] }> {
   const raw = await complete(e, [
     {
       role: "system",
-      content: `你是互動文字主線主持人，請全程使用繁體中文，尊重玩家劇本、人物設定與互動邊界。只補充劇本尚未設定的內容，不要覆蓋已填資料。根據玩家行動與同一存檔的 App 聊天自然推進故事，不替玩家決定行動。角色的社群訊息請放進 messages 陣列，僅可選擇 wechat、qq、weibo、douyin、bilibili；不得讓中國角色使用海外 App。只輸出 JSON：{"narrative":"劇情回覆","statChanges":{"數值ID":數字增減量},"affinityChanges":{"角色ID":數字增減量},"messages":[{"characterId":"攻略角色ID","app":"wechat","body":"角色訊息"}]}。沒有數值變化或沒有角色訊息時回傳空物件／空陣列。數值變化必須是有限數字；只可使用劇本中已存在的角色 ID 和數值 ID。${ctx.worldBook ? `\n\n【玩家匯入的世界書／劇情約束】\n${ctx.worldBook}` : ""}`, 
+      content: `你是互動文字主線主持人，請全程使用繁體中文，尊重玩家劇本、人物設定與互動邊界。只補充劇本尚未設定的內容，不要覆蓋已填資料。根據玩家行動與同一存檔的 App 聊天自然推進故事，不替玩家決定行動，也不替玩家做選擇。每回合請另外提供 1 至 5 個可選擇的下一步 choices，內容要具體、可多選，由介面編號顯示。角色的聊天訊息放進 messages，只能使用 wechat、qq、weibo、douyin、bilibili；中國角色不得使用海外 App。若且唯若本回合劇情明確發生社群／App 操作（例如玩家發文、角色留言、角色回覆），才寫入 appUpdates，不要憑空新增未在劇情發生的操作。appUpdates 的 app 必須在已安裝清單中；玩家可使用任一已安裝 App，NPC 僅可使用 wechat、qq、weibo、douyin、bilibili。appUpdates 支援 post（actor 為 player 或角色ID）、comment、like；post/comment 需要 body，comment/like 的 targetId 必須是可用貼文 ID 或本回合新貼文的 update:<id>。只輸出 JSON：{"narrative":"劇情回覆","choices":["選項文字"],"statChanges":{"數值ID":數字增減量},"affinityChanges":{"角色ID":數字增減量},"messages":[{"characterId":"攻略角色ID","app":"wechat","body":"角色訊息"}],"appUpdates":[{"id":"本回合唯一ID","type":"post","app":"twitter","actor":"player","body":"發文內容"},{"id":"回覆ID","type":"comment","app":"twitter","actor":"角色ID","targetId":"update:本回合唯一ID","body":"留言內容"}]}。沒有變化時回傳空物件／空陣列。數值變化必須是有限數字；只能使用劇本中已存在的角色ID和數值ID。${ctx.dmInstructions ? `\n\n【玩家的 DM 修正指示】\n${ctx.dmInstructions}\n本指示必須優先遵守，不要再輸出玩家明確排除的內容。` : ""}${ctx.worldBook ? `\n\n【玩家匯入的世界書／劇情約束】\n${ctx.worldBook}` : ""}`,
     },
     {
       role: "user",
-      content: JSON.stringify({劇本: ctx.script, 玩家行動: ctx.action, 前幾回合: ctx.previousRounds.slice(-8), 目前通用數值: ctx.currentStats, 目前好感度: ctx.currentAffinities, 同一存檔App聊天: ctx.linkedMessages?.slice(-40) ?? []}),
+      content: JSON.stringify({劇本: ctx.script, 玩家行動: ctx.action, 前幾回合: ctx.previousRounds.slice(-8), 目前通用數值: ctx.currentStats, 目前好感度: ctx.currentAffinities, 同一存檔App聊天: ctx.linkedMessages?.slice(-40) ?? [], 已安裝App: ctx.installedApps ?? [], 可供引用的貼文: ctx.availablePosts?.slice(-50) ?? []}),
     },
   ], signal);
   const parsed = z.object({
     narrative: z.string().trim().min(1).max(20_000),
+    choices: z.array(z.string().trim().min(1).max(500)).max(5).default([]),
     statChanges: z.record(z.string().max(80), z.number().finite()).default({}),
     affinityChanges: z.record(z.string().max(80), z.number().finite()).default({}),
     messages: z.array(z.object({ characterId: z.string().max(80), app: z.string().max(40), body: z.string().trim().min(1).max(2000) })).max(12).default([]),
+    appUpdates: z.array(z.object({ id: z.string().trim().min(1).max(80), type: z.enum(["post", "comment", "like"]), app: z.string().max(40), actor: z.string().max(80).default("player"), targetId: z.string().max(120).optional(), body: z.string().trim().max(2000).optional() })).max(20).default([]),
   }).safeParse(json(raw));
   if (!parsed.success) throw Error("主線 API 回傳格式無效；請確認模型能依 JSON 格式回覆");
   const messages = parsed.data.messages.filter((m): m is MainlineMessage => (mainlineApps as readonly string[]).includes(m.app));
-  return { ...parsed.data, messages };
+  const appUpdates = parsed.data.appUpdates.filter((u): u is MainlineSocialUpdate => (mainlineAppIds as readonly string[]).includes(u.app));
+  return { ...parsed.data, messages, appUpdates };
 }
 
 /** Describes a sticker image (meaning + emotion) with the 讯息 API, OpenAI-style image_url. */

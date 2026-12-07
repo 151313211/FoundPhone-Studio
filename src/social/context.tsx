@@ -2,6 +2,7 @@ import { createContext, useContext, useRef, useState, type ReactNode } from "rea
 import type { Runtime, Work } from "../schema";
 import {
   addChat,
+  applyMainlineSocialUpdates,
   acceptReplies,
   languageHint,
   createGroup,
@@ -13,10 +14,12 @@ import {
   deleteComment,
   deletePost,
   editPost,
+  isSocialApp,
   logSummary,
   markRead,
   readSocial,
   toggleReaction,
+  type MainlineSocialUpdate,
   type SocialAppId,
   type SocialState,
 } from "./model";
@@ -55,6 +58,8 @@ export type SocialApi = {
   chat: (app: SocialAppId, thread: string, body: string, sticker?: string) => Promise<boolean>;
   createGroup: (app: SocialAppId, name: string, members: string[]) => void;
   syncMainlineMessages: (mainlineId: string, scriptName: string, roundKey: string, characters: { id: string; name: string }[], messages: MainlineMessage[]) => void;
+  syncMainlineUpdates: (mainlineId: string, roundKey: string, characters: { id: string; name: string }[], updates: MainlineSocialUpdate[]) => void;
+  availablePosts: { id: string; app: string; author: string; body: string }[];
   /** Story characters known to this app (contacts + senders in its records). */
   contacts: (app: SocialAppId) => string[];
   generating: Record<string, boolean>;
@@ -91,6 +96,12 @@ export function SocialProvider({
   const time = current.time || work.phone.time;
   const owner = work.phone.owner || "机主";
   const installed = work.apps.filter((a) => a.installed).map((a) => a.id);
+  const availablePosts = [
+    ...Object.entries(work.data).flatMap(([app, items]) => items
+      .filter(i => i.kind === "post" && isSocialApp(app))
+      .map(i => ({ id: i.id, app, author: i.sender, body: i.body }))),
+    ...state.posts.map(p => ({ id: p.id, app: p.app, author: p.author, body: p.body })),
+  ].slice(-80);
   const appName = (id: string) => work.apps.find((a) => a.id === id)?.name ?? id;
   const set = (fn: (s: SocialState) => SocialState, extra?: (r: Runtime) => Runtime) => {
     if (!enabled) return;
@@ -270,6 +281,22 @@ export function SocialProvider({
         return next;
       });
     },
+    syncMainlineUpdates: (mainlineId, roundKey, characters, updates) => {
+      if (!enabled || !updates.length) return;
+      set((socialState) => applyMainlineSocialUpdates(socialState, updates, {
+        mainlineId,
+        roundKey,
+        owner,
+        time: runtime().time || work.phone.time,
+        installed,
+        characters,
+        npcApps: [...npcAllowedApps],
+        basePostIds: Object.entries(work.data).flatMap(([app, items]) => items
+          .filter(i => i.kind === "post")
+          .map(i => ({ app, id: i.id }))),
+      }).state);
+    },
+    availablePosts,
     contacts: (app) => contactsFor(app),
     generating,
     errors,

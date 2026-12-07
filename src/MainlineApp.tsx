@@ -8,8 +8,8 @@ import "./mainline.css";
 type Character = { id: string; name: string; intro: string; personality: string; relation: string; boundaries: string; initialAffinity: number; min: number; max: number; note: string };
 type Stat = { id: string; name: string; initial: number; min: number; max: number; description: string };
 type Script = { id: string; name: string; tagline: string; world: string; opening: string; extra: string; player: { name: string; identity: string; personality: string; background: string }; characters: Character[]; stats: Stat[]; updatedAt: number };
-type Round = { round: number | "序章"; action: string; narrative: string; at: string; statChanges: Record<string, number>; affinityChanges: Record<string, number>; favorite: boolean };
-type Save = { scriptId: string; startedAt: string; rounds: Round[]; stats: Record<string, number>; affinities: Record<string, number>; };
+type Round = { round: number | "序章"; action: string; narrative: string; choices?: string[]; at: string; statChanges: Record<string, number>; affinityChanges: Record<string, number>; favorite: boolean };
+type Save = { scriptId: string; startedAt: string; rounds: Round[]; stats: Record<string, number>; affinities: Record<string, number>; dmMemory?: string; };
 type Page = "library" | "editor" | "confirm" | "play" | "records" | "round" | "status";
 const freshId = () => crypto.randomUUID();
 const scriptsKey = (workId: string) => `foundphone-mainline-scripts-v1:${workId}`;
@@ -91,6 +91,13 @@ export function MainlineApp({ workId, title, owner, close, openSettings }: { wor
   const [selectedRound, setSelectedRound] = useState<Round | null>(null);
   const [statusTab, setStatusTab] = useState("角色狀態");
   const [saveNotice, setSaveNotice] = useState("");
+  const [choicesOpen, setChoicesOpen] = useState(false);
+  const [selectedChoices, setSelectedChoices] = useState<string[]>([]);
+  const [dmOpen, setDmOpen] = useState(false);
+  const [dmDraft, setDmDraft] = useState("");
+  const [dmMode, setDmMode] = useState<"next" | "remember">("next");
+  const [dmNext, setDmNext] = useState("");
+  const [dmNextScriptId, setDmNextScriptId] = useState("");
   useEffect(() => { try { localStorage.setItem(scriptsKey(workId), JSON.stringify(scripts)); } catch { setError("劇本儲存空間不足；請先匯出或清理內容。"); } }, [scripts, workId]);
   useEffect(() => { try { localStorage.setItem(savesKey(workId), JSON.stringify(saves)); } catch { setError("遊玩存檔儲存失敗；目前頁面內容仍保留。"); } }, [saves, workId]);
   const current = scripts.find(s => s.id === selectedId) ?? null;
@@ -113,8 +120,14 @@ export function MainlineApp({ workId, title, owner, close, openSettings }: { wor
     if (!endpoint) { setError("尚未設定主線 API。草稿和輸入已保留，請先完成 API 設定後再試。 "); return; }
     setBusy(true); setError("");
     const before = isStart ? blankSave(current) : currentSave ?? blankSave(current);
-    const chosenAction = isStart ? "請依照劇本設定生成序章，先呈現開場場景與可供玩家回應的情境。" : action.trim();
-    if (!isStart && !chosenAction) { setError("先寫下你的行動再送出。"); setBusy(false); return; }
+    const selectedText = selectedChoices.length ? `玩家選擇的選項：\n${selectedChoices.map((x, i) => `${i + 1}. ${x}`).join("\n")}` : "";
+    const manualAction = action.trim();
+    const chosenAction = isStart ? "請依照劇本設定生成序章，先呈現開場場景與可供玩家回應的情境。" : [manualAction, selectedText].filter(Boolean).join("\n\n");
+    if (!isStart && !chosenAction) { setError("請輸入行動或至少選擇一個劇情選項。"); setBusy(false); return; }
+    const dmInstructions = [
+      before.dmMemory?.trim() ? `後續每回合都要記住：${before.dmMemory.trim()}` : "",
+      dmNextScriptId === current.id && dmNext.trim() ? `只套用於這一次生成：${dmNext.trim()}` : "",
+    ].filter(Boolean).join("\n").slice(0, 4000);
     try {
       const result = await requestMainlineTurn(endpoint, {
         script: current,
@@ -123,6 +136,9 @@ export function MainlineApp({ workId, title, owner, close, openSettings }: { wor
         currentStats: before.stats,
         currentAffinities: before.affinities,
         linkedMessages: social?.state.chats.filter(c => c.mainlineId === current.id).slice(-40).map(c => ({app:c.app,thread:c.thread,author:c.author,body:c.body,own:c.own})) ?? [],
+        installedApps: social?.installed ?? [],
+        availablePosts: social?.availablePosts ?? [],
+        dmInstructions,
         worldBook: worldBookPrompt(workId),
       });
       const statChanges = cleanChangeRecord(result.statChanges, new Set(current.stats.map(s => s.id)));
@@ -132,6 +148,7 @@ export function MainlineApp({ workId, title, owner, close, openSettings }: { wor
         round: isStart ? "序章" : roundCount + 1,
         action: isStart ? "序章開場" : chosenAction,
         narrative: result.narrative,
+        choices: result.choices,
         at: new Date().toISOString(),
         statChanges,
         affinityChanges,
@@ -142,7 +159,8 @@ export function MainlineApp({ workId, title, owner, close, openSettings }: { wor
       next.rounds.push(round);
       setSaves(old => ({ ...old, [current.id]: next }));
       social?.syncMainlineMessages(current.id, current.name, round.at, current.characters, result.messages);
-      setAction(""); setPage("play");
+      social?.syncMainlineUpdates(current.id, round.at, current.characters, result.appUpdates);
+      setAction(""); setSelectedChoices([]); setDmNext(""); setDmNextScriptId(""); setChoicesOpen(false); setPage("play");
     } catch (e) { setError(e instanceof Error ? e.message : "生成失敗；草稿和存檔未被清除，可稍後重試。"); }
     finally { setBusy(false); }
   };
@@ -166,9 +184,45 @@ export function MainlineApp({ workId, title, owner, close, openSettings }: { wor
   };
   const exportSave = () => {
     if (!current || !currentSave) return;
-    const payload = { version: 1, script: current, save: currentSave, appMessages: social?.state.chats.filter(c => c.mainlineId === current.id) ?? [] };
+    const linkedPosts = social?.state.posts.filter(p => p.mainlineId === current.id) ?? [];
+    const linkedPostIds = new Set(linkedPosts.map(p => p.id));
+    const linkedTargets = new Set([
+      ...linkedPostIds,
+      ...(social?.state.comments.filter(c => c.mainlineId === current.id).map(c => c.targetId) ?? []),
+      ...(social ? Object.entries(social.state.reactionMainlineIds).filter(([, ids]) => ids.includes(current.id)).map(([id]) => id) : []),
+    ]);
+    const payload = {
+      version: 2,
+      script: current,
+      save: currentSave,
+      appMessages: social?.state.chats.filter(c => c.mainlineId === current.id) ?? [],
+      appPosts: linkedPosts,
+      appComments: social?.state.comments.filter(c => c.mainlineId === current.id || linkedPostIds.has(c.targetId)) ?? [],
+      appReactionCounts: Object.fromEntries([...linkedTargets].filter(id => social?.state.reactionCounts[id]).map(id => [id, social!.state.reactionCounts[id]])),
+    };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
     const a = document.createElement("a"); a.href = url; a.download = `${current.name || "主線存檔"}.json`; a.click(); URL.revokeObjectURL(url);
+  };
+  const openDm = () => {
+    const pending = dmNextScriptId === current?.id ? dmNext : "";
+    setDmDraft(pending || currentSave?.dmMemory || "");
+    setDmMode(pending ? "next" : currentSave?.dmMemory ? "remember" : "next");
+    setDmOpen(true);
+  };
+  const saveDm = () => {
+    const text = dmDraft.trim().slice(0, 4000);
+    if (dmMode === "next") {
+      setDmNext(text);
+      setDmNextScriptId(current?.id ?? "");
+    } else if (current) {
+      setSaves(old => {
+        const next = { ...(old[current.id] ?? blankSave(current)) };
+        if (text) next.dmMemory = text;
+        else delete next.dmMemory;
+        return { ...old, [current.id]: next };
+      });
+    }
+    setDmOpen(false);
   };
   const input = (label: string, value: string, set: (v: string) => void, placeholder = "", long = false) => <label className="ml-field"><span>{label}</span>{long ? <textarea rows={3} value={value} placeholder={placeholder} onChange={e => set(e.target.value)} /> : <input value={value} placeholder={placeholder} onChange={e => set(e.target.value)} />}</label>;
   const top = (label: string, back: () => void) => <header className="ml-top"><button onClick={back} aria-label="返回"><ArrowLeft size={18}/></button><strong>{label}</strong><button onClick={close} aria-label="關閉主線"><X size={19}/></button></header>;
@@ -241,13 +295,14 @@ export function MainlineApp({ workId, title, owner, close, openSettings }: { wor
     </>}
     {page === "play" && current && <>
       {top(current.name, () => setPage("library"))}
-      <div className="ml-play-meta"><span>第 {roundCount+1} 回合</span><div className="ml-play-actions"><button onClick={()=>setPage("records")}>紀錄與收藏</button><button onClick={()=>{setStatusTab("角色狀態");setSaveNotice("");setPage("status");}}>角色／數值／存檔</button></div></div>
+      <div className="ml-play-meta"><span>第 {roundCount+1} 回合</span><div className="ml-play-actions"><button onClick={()=>setPage("records")}>紀錄與收藏</button><button onClick={()=>{setStatusTab("角色狀態");setSaveNotice("");setPage("status");}}>角色／數值／存檔</button><button className={choicesOpen ? "active" : ""} onClick={()=>setChoicesOpen(v=>!v)}>劇情選項{selectedChoices.length ? ` · ${selectedChoices.length}` : ""}</button></div></div>
+      {choicesOpen && <section className="ml-choice-panel"><header><strong>選擇接下來的行動（可複選）</strong><button onClick={()=>setChoicesOpen(false)} aria-label="關閉選項"><X size={16}/></button></header>{(currentSave?.rounds.at(-1)?.choices ?? []).length ? <div className="ml-choice-list">{currentSave!.rounds.at(-1)!.choices!.map((choice,index)=><label key={`${index}-${choice}`} className={selectedChoices.includes(choice)?"selected":""}><input type="checkbox" checked={selectedChoices.includes(choice)} onChange={()=>setSelectedChoices(old=>old.includes(choice)?old.filter(x=>x!==choice):[...old,choice])}/><span><b>{index+1}.</b> {choice}</span></label>)}</div> : <p className="ml-hint">目前這份舊存檔沒有獨立選項；生成下一回合後，AI 會提供可點選的選項。</p>}<footer><span>已選 {selectedChoices.length} 項</span><button className="ml-secondary" onClick={()=>setChoicesOpen(false)}>完成選擇</button></footer></section>}
       <div className="ml-play-scroll">
         {!currentSave?.rounds.length && <div className="ml-empty">尚未生成序章。返回劇本庫，確認設定後開始。</div>}
         {currentSave?.rounds.map(r=><article className="ml-round" key={r.at}><header><b>{r.round === "序章" ? "序章" : `第 ${r.round} 回合`}</b><button aria-label={r.favorite?"取消收藏":"收藏回合"} onClick={()=>toggleFavorite(r)}><Heart size={16} fill={r.favorite?"currentColor":"none"}/></button></header>{typeof r.round === "number" && <p className="ml-action"><b>玩家行動：</b>{r.action}</p>}<p className="ml-narrative">{r.narrative}</p></article>)}
       </div>
       {error && <p className="ml-error" role="alert">{error}</p>}
-      <div className="ml-compose"><textarea value={action} onChange={e=>setAction(e.target.value)} placeholder="描述你的行動……" rows={2}/><button className="ml-primary" disabled={busy||!action.trim()} onClick={()=>void applyAI(false)}>{busy?<Loader2 className="ml-spin" size={16}/>:"送出行動"}</button></div>
+      <div className="ml-compose"><button className={`ml-dm-trigger ${((dmNextScriptId === current.id && dmNext) || currentSave?.dmMemory) ? "has-note" : ""}`} onClick={openDm} aria-label="DM 劇情修正"><span>DM</span><small>{dmNextScriptId === current.id && dmNext ? "本回合" : currentSave?.dmMemory ? "記憶中" : "修正"}</small></button><textarea value={action} onChange={e=>setAction(e.target.value)} placeholder={selectedChoices.length?"可補充說明，或直接送出已選選項…":"描述你的行動，或從劇情選項中選擇……"} rows={2}/><button className="ml-primary" disabled={busy||(!action.trim()&&!selectedChoices.length)} onClick={()=>void applyAI(false)}>{busy?<Loader2 className="ml-spin" size={16}/>:"送出行動"}</button></div>
       <div className="ml-values">{current.stats.map(st=><span key={st.id}>{st.name || "數值"} {currentSave?.stats[st.id] ?? st.initial}</span>)}{current.characters.map(c=><span key={c.id}>{c.name || "角色"} 好感 {currentSave?.affinities[c.id] ?? c.initialAffinity}</span>)}</div>
     </>}
     {page === "status" && current && <>
@@ -264,7 +319,7 @@ export function MainlineApp({ workId, title, owner, close, openSettings }: { wor
         <p className="ml-hint">目前數值由主線 AI 回合更新；這裡是檢視頁，不提供手動改值。</p>
       </>}
       {statusTab === "存檔" && <>
-        <article className="ml-review"><h2>{current.name}</h2><p>此主線存檔與其他劇本分開保存於目前瀏覽器。</p><dl><dt>進度</dt><dd>{currentSave?.rounds.length?status(current,currentSave):"尚未開始"}</dd><dt>回合數</dt><dd>{currentSave?.rounds.length ?? 0}（含序章）</dd><dt>最近保存</dt><dd>{currentSave?.rounds.at(-1)?.at ? new Date(currentSave.rounds.at(-1)!.at).toLocaleString() : currentSave?.startedAt ? new Date(currentSave.startedAt).toLocaleString() : "尚無存檔"}</dd><dt>同步訊息</dt><dd>{social?.state.chats.filter(c=>c.mainlineId===current.id).length ?? 0} 則</dd></dl><div className="ml-save-actions"><button className="ml-primary" onClick={saveNow}>立即保存</button><button className="ml-secondary" onClick={exportSave}>匯出存檔 JSON</button></div>{saveNotice&&<p className="ml-info" role="status">{saveNotice}</p>}</article>
+        <article className="ml-review"><h2>{current.name}</h2><p>此主線存檔與其他劇本分開保存於目前瀏覽器。</p><dl><dt>進度</dt><dd>{currentSave?.rounds.length?status(current,currentSave):"尚未開始"}</dd><dt>回合數</dt><dd>{currentSave?.rounds.length ?? 0}（含序章）</dd><dt>最近保存</dt><dd>{currentSave?.rounds.at(-1)?.at ? new Date(currentSave.rounds.at(-1)!.at).toLocaleString() : currentSave?.startedAt ? new Date(currentSave.startedAt).toLocaleString() : "尚無存檔"}</dd><dt>同步 App 內容</dt><dd>{(social?.state.chats.filter(c=>c.mainlineId===current.id).length ?? 0) + (social?.state.posts.filter(p=>p.mainlineId===current.id).length ?? 0) + (social?.state.comments.filter(c=>c.mainlineId===current.id).length ?? 0)} 則</dd></dl><div className="ml-save-actions"><button className="ml-primary" onClick={saveNow}>立即保存</button><button className="ml-secondary" onClick={exportSave}>匯出存檔 JSON</button></div>{saveNotice&&<p className="ml-info" role="status">{saveNotice}</p>}</article>
         <p className="ml-hint">瀏覽器網站資料被清除或更換裝置時，本機自動存檔可能無法保留；需要備份時請匯出 JSON。</p>
       </>}
     </>}
@@ -278,5 +333,6 @@ export function MainlineApp({ workId, title, owner, close, openSettings }: { wor
       {top(selectedRound.round === "序章"?"序章":`第 ${selectedRound.round} 回合`,()=>setPage("records"))}
       <article className="ml-round ml-round-detail"><header><small>{new Date(selectedRound.at).toLocaleString()}</small><button onClick={()=>toggleFavorite(selectedRound)}><Heart size={16} fill={selectedRound.favorite?"currentColor":"none"}/>{selectedRound.favorite?"已收藏":"收藏"}</button></header>{selectedRound.round!=="序章"&&<p className="ml-action"><b>玩家行動：</b>{selectedRound.action}</p>}<p className="ml-narrative">{selectedRound.narrative}</p><div className="ml-values">{Object.entries(selectedRound.statChanges).map(([id,n])=><span key={id}>{current.stats.find(x=>x.id===id)?.name || id} {n>0?"+":""}{n}</span>)}{Object.entries(selectedRound.affinityChanges).map(([id,n])=><span key={id}>{current.characters.find(x=>x.id===id)?.name || id} 好感 {n>0?"+":""}{n}</span>)}</div></article>
     </>}
+    {dmOpen && <div className="ml-modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setDmOpen(false);}}><section className="ml-dm-modal" role="dialog" aria-modal="true" aria-labelledby="ml-dm-title"><header><div><h2 id="ml-dm-title">DM｜劇情修正</h2><p>告訴 AI 哪些內容不符合你的劇情或角色設定。</p></div><button onClick={()=>setDmOpen(false)} aria-label="關閉 DM"><X size={18}/></button></header><textarea value={dmDraft} maxLength={4000} onChange={e=>setDmDraft(e.target.value)} placeholder="例如：不要讓角色突然知道尚未公開的秘密；避免 OOC 的語氣……"/><div className="ml-dm-modes"><label className={dmMode==="next"?"selected":""}><input type="radio" name="dm-mode" checked={dmMode==="next"} onChange={()=>setDmMode("next")}/><span><b>只調整下一回合</b><small>成功生成一次後自動清除；若生成失敗會保留。</small></span></label><label className={dmMode==="remember"?"selected":""}><input type="radio" name="dm-mode" checked={dmMode==="remember"} onChange={()=>setDmMode("remember")}/><span><b>記憶起來</b><small>保存於這本主線的存檔中，之後每回合都會附帶。</small></span></label></div><footer><button className="ml-secondary" onClick={()=>setDmOpen(false)}>取消</button><button className="ml-primary" onClick={saveDm}><Check size={15}/> 套用指示</button></footer></section></div>}
   </div>;
 }

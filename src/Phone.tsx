@@ -65,10 +65,22 @@ import {
 import { dispatch, choose, visible, advance } from "./engine";
 import { db } from "./persistence";
 import { SocialProvider } from "./social/context";
-import { readSocial, socialItems } from "./social/model";
+import { readSocial, socialItems, type SocialState } from "./social/model";
 import "./social/social.css";
 import { useWallpaper } from "./social/wallpaper";
 import { MainlineApp } from "./MainlineApp";
+function withLocalSocialInteractions(items: Item[], state: SocialState, app: string): Item[] {
+  if (app !== "twitter" && app !== "weibo") return items;
+  return items.map(item => {
+    const replies = state.comments
+      .filter(c => c.app === app && c.targetId === item.id)
+      .map(c => `${c.author}：${c.body}`);
+    const likes = state.reactionCounts[item.id] ?? 0;
+    return replies.length || likes
+      ? { ...item, likes: item.likes + likes, comments: [...item.comments, ...replies] }
+      : item;
+  });
+}
 export function AppIcon({
   id,
   name,
@@ -549,9 +561,9 @@ function PhoneRuntime({
                     work.apps.find((a) => a.id === app)?.name ?? plugin.name
                   }
                   items={[
-                    ...(work.data[app] ?? []),
-                    ...(s.messages[app] ?? []),
-                    ...(creator ? [] : socialItems(readSocial(s.social), app)),
+                  ...withLocalSocialInteractions(work.data[app] ?? [], readSocial(s.social), app),
+                  ...(s.messages[app] ?? []),
+                  ...(creator ? [] : socialItems(readSocial(s.social), app)),
                   ]}
                   creator={creator}
                   state={s}

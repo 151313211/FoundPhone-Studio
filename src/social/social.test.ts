@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   addChat,
   addComment,
+  applyMainlineSocialUpdates,
   addPost,
   applyStoryEvents,
   deletePost,
@@ -18,9 +19,9 @@ import { chatEndpoint, emptyAi, migrateV1, storyEndpoint } from "./api";
 import { sniffImage } from "./stickers";
 const T = "09:41";
 describe("local social simulator", () => {
-  it("covers exactly the 13 requested apps", () => {
+  it("covers exactly the 14 supported apps", () => {
     expect(socialAppIds.sort()).toEqual(
-      ["bilibili","discord","douyin","facebook","instagram","line","messenger","qq","threads","tiktok","wechat","weibo","youtube"].sort(),
+      ["bilibili","discord","douyin","facebook","instagram","line","messenger","qq","threads","tiktok","twitter","wechat","weibo","youtube"].sort(),
     );
   });
   it.each(socialAppIds)("%s: post, edit, comment, like, favorite, chat, delete", (app) => {
@@ -41,6 +42,46 @@ describe("local social simulator", () => {
     expect(s.comments).toHaveLength(0);
     // chats surface as items only in native messaging apps
     expect(socialItems(s, app).length).toBe(SOCIAL_APPS[app].native ? 1 : 0);
+  });
+  it("routes mainline posts and replies into the installed app, while blocking overseas NPC access", () => {
+    const result = applyMainlineSocialUpdates(emptySocial(), [
+      { id: "post-1", app: "twitter", type: "post", actor: "player", body: "今天遇見她。" },
+      { id: "reply-1", app: "twitter", type: "comment", actor: "npc-1", targetId: "update:post-1", body: "我也在附近。" },
+      { id: "reply-2", app: "weibo", type: "comment", actor: "npc-1", targetId: "update:post-1", body: "錯誤平台，不應寫入。" },
+    ], {
+      mainlineId: "script-a", roundKey: "round-1", owner: "玩家", time: T,
+      installed: ["twitter", "weibo"], characters: [{ id: "npc-1", name: "小林" }],
+      basePostIds: [], npcApps: ["wechat", "qq", "weibo", "douyin", "bilibili"],
+    });
+    expect(result.applied).toBe(1);
+    expect(result.skipped).toBe(2);
+    expect(result.state.posts[0]).toMatchObject({ app: "twitter", author: "玩家", own: true });
+    expect(result.state.comments).toHaveLength(0);
+    expect(socialItems(result.state, "twitter")[0].body).toBe("今天遇見她。");
+    const duplicate = applyMainlineSocialUpdates(result.state, [
+      { id: "post-1", app: "twitter", type: "post", actor: "player", body: "今天遇見她。" },
+    ], {
+      mainlineId: "script-a", roundKey: "round-1", owner: "玩家", time: T,
+      installed: ["twitter"], characters: [], basePostIds: [], npcApps: [],
+    });
+    expect(duplicate.applied).toBe(0);
+  });
+  it("records NPC comments and reaction counts on an allowed installed timeline", () => {
+    const result = applyMainlineSocialUpdates(emptySocial(), [
+      { id: "p", app: "weibo", type: "post", actor: "player", body: "新的貼文" },
+      { id: "c", app: "weibo", type: "comment", actor: "npc-1", targetId: "update:p", body: "看到啦。" },
+      { id: "l", app: "weibo", type: "like", actor: "npc-1", targetId: "update:p" },
+    ], {
+      mainlineId: "story-1", roundKey: "r1", owner: "玩家", time: T,
+      installed: ["weibo"], characters: [{ id: "npc-1", name: "小林" }],
+      basePostIds: [], npcApps: ["weibo"],
+    });
+    const post = result.state.posts[0];
+    expect(post.mainlineId).toBe("story-1");
+    expect(result.state.comments[0]).toMatchObject({ targetId: post.id, author: "小林", mainlineId: "story-1" });
+    expect(result.state.reactionCounts[post.id]).toBe(1);
+    expect(result.state.reactionMainlineIds[post.id]).toEqual(["story-1"]);
+    expect(result.applied).toBe(3);
   });
   it("links narrative NPC messages to a save and prevents duplicate delivery", () => {
     const first = addChat(emptySocial(), "wechat", "小林・劇本A", "小林", "你看到了嗎？", T, { own: false, source: "story", mainlineId: "script-a", mainlineKey: "script-a:round-1:0" });

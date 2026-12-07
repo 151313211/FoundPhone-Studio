@@ -28,6 +28,7 @@ const WORDS: Record<SocialAppId, { like: string; fav: string; reply: string; pub
   facebook: { like: "贊", fav: "收藏", reply: "評論", publish: "發帖" },
   messenger: { like: "贊", fav: "收藏", reply: "回覆", publish: "分享" },
   threads: { like: "贊", fav: "收藏", reply: "回覆", publish: "發佈" },
+  twitter: { like: "喜歡", fav: "收藏", reply: "回覆", publish: "發佈" },
 };
 function Status({ k }: { k: string }) {
   const s = useSocial();
@@ -145,7 +146,7 @@ export function SocialFeed({ app, compose = true }: { app: string; compose?: boo
                 onClick={() => s.react(app, p.id, "liked", p.body)}
               >
                 <Heart size={15} fill={r.liked ? "currentColor" : "none"} />
-                {words.like}
+                {words.like} {s.state.reactionCounts[p.id] ? s.state.reactionCounts[p.id] : ""}
               </button>
               <button
                 type="button"
