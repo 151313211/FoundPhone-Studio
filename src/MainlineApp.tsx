@@ -109,7 +109,7 @@ export function MainlineApp({ workId, title, owner, close, openSettings, quickPl
   const [dmNext, setDmNext] = useState("");
   const [dmNextScriptId, setDmNextScriptId] = useState("");
   useEffect(() => { try { localStorage.setItem(scriptsKey(workId), JSON.stringify(scripts)); } catch { setError("劇本儲存空間不足；請先匯出或清理內容。"); } }, [scripts, workId]);
-  useEffect(() => { try { localStorage.setItem(savesKey(workId), JSON.stringify(saves)); } catch { setError("遊玩存檔儲存失敗；目前頁面內容仍保留。"); } }, [saves, workId]);
+  useEffect(() => { try { localStorage.setItem(savesKey(workId), JSON.stringify(saves)); window.dispatchEvent(new Event("foundphone-mainline-progress")); } catch { setError("遊玩存檔儲存失敗；目前頁面內容仍保留。"); } }, [saves, workId]);
   const current = scripts.find(s => s.id === selectedId) ?? null;
   const currentSave = current ? saves[current.id] : undefined;
   const roundCount = currentSave?.rounds.filter(r => typeof r.round === "number").length ?? 0;
