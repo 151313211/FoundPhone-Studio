@@ -1,50 +1,28 @@
 import { useState, type ComponentType } from "react";
 import {
-  Plane,
   Wifi,
-  Bluetooth,
-  Signal,
-  Battery,
   Settings,
-  Accessibility,
   Image,
-  Bell,
-  Volume2,
-  Moon,
-  Shield,
   ChevronRight,
   Search,
   Check,
-  Link,
-  Globe,
   Mic,
+  BookOpen,
+  Plug,
 } from "lucide-react";
 import type { Work, Item } from "../schema";
 import { IOSToggle } from "../vendor/konsta/Toggle";
 import { NavigationPage, useNavigation } from "./Navigation";
-import { AiSettings, DataPrivacy, SimulatorMenu, WallpaperSettings } from "../social/SettingsPages";
+import { AiSettings, SimulatorMenu, WallpaperSettings, WorldBookSettings } from "../social/SettingsPages";
 type Row = [ComponentType<{ size?: number }>, string, string];
 const groups: Row[][] = [
   [
-    [Plane, "飛航模式", "#ff9500"],
-    [Wifi, "無線區域網", "#007aff"],
-    [Bluetooth, "藍牙", "#007aff"],
-    [Signal, "蜂窩網路", "#34c759"],
-    [Link, "個人熱點", "#65ce88"],
-    [Battery, "電池", "#34c759"],
-    [Globe, "VPN", "#007aff"],
+    [BookOpen, "世界書", "#8b6fd6"],
+    [Plug, "API 設定", "#a57bd2"],
+    [Image, "牆紙", "#32ade6"],
   ],
   [
     [Settings, "通用", "#8e8e93"],
-    [Accessibility, "輔助功能", "#007aff"],
-    [Image, "牆紙", "#32ade6"],
-    [Link, "模擬器設定", "#8b6fd6"],
-  ],
-  [
-    [Bell, "通知", "#ff3b30"],
-    [Volume2, "聲音與觸感", "#ff2d55"],
-    [Moon, "專注模式", "#5856d6"],
-    [Shield, "面容 ID 與密碼", "#34c759"],
   ],
 ];
 export function NativeSettings({
@@ -83,12 +61,12 @@ export function NativeSettings({
     switch (nav.page) {
       case "牆紙":
         return <WallpaperSettings workId={work.id} />;
+      case "世界書":
+        return <WorldBookSettings workId={work.id} />;
       case "模擬器設定":
         return <SimulatorMenu push={nav.push} />;
       case "API 設定":
         return <AiSettings />;
-      case "資料與隱私":
-        return <DataPrivacy />;
       case "通用":
         return (
           <div className="settings-group">

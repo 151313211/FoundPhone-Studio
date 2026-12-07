@@ -447,7 +447,11 @@
 @keyframes ig-bar { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .mymy-story img { max-width: 100%; }
 /* API / simulator settings — glass style from the visual reference */
-.api-settings, .sim-menu { padding: 4px 14px 20px; display: flex; flex-direction: column; gap: 8px; color: #2b2540; }
+.api-settings, .sim-menu, .worldbook-settings { padding: 4px 14px 20px; display: flex; flex-direction: column; gap: 8px; color: #2b2540; }
+.worldbook-upload { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 9px; padding: 10px 14px; border-radius: 16px; color: #5c4d86; background: linear-gradient(145deg,rgba(255,255,255,.88),rgba(237,229,255,.68)); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 4px 14px rgba(95,72,150,.1); font-size: 13px; }
+.worldbook-upload input { display: none; }
+.worldbook-settings textarea { width: 100%; min-height: 220px; box-sizing: border-box; border: 1px solid rgba(255,255,255,.9); border-radius: 16px; background: rgba(255,255,255,.78); padding: 12px; font: inherit; line-height: 1.55; color: #29253a; resize: vertical; }
+.worldbook-settings .api-actions button { display: inline-flex; align-items: center; gap: 5px; }
 .api-warn { margin: 0; padding: 10px 12px; border-radius: 14px; background: #fff7e0; border: 1px solid #f5d27a; font-size: 12.5px; line-height: 1.5; color: #6b4b00; }
 .api-settings h3 { margin: 6px 0 0; font-size: 13px; }
 .api-field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #5d5775; }

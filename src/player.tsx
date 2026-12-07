@@ -20,13 +20,13 @@ function Player() {
       .catch((e) => setError(String(e)));
   }, []);
   return (
-    <main className="standalone-player">
+    <main className="standalone-player frameless">
       {work ? (
         <>
           <div className="player-title">
             <h1>{work.title}</h1>
           </div>
-          <Phone work={work} />
+          <Phone work={work} frameless />
           <p className="player-footnote">
             {work.description}
             <br />

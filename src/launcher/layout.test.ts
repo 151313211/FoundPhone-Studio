@@ -72,6 +72,8 @@ describe("device layout", () => {
 it("preserves free grid gaps and rejects colliding fixed placements", () => {
   const w = work(),
     l = defaultLayout(w);
+  l.apps.find((a) => a.id === "photos")!.folder = "";
+  l.apps.find((a) => a.id === "notes")!.folder = "";
   l.positions.photos = { page: 0, x: 2, y: 4 };
   const pages = packHome(homeEntries(l), l.positions);
   expect(pages[0].find((c) => c.entry.key === "photos")).toMatchObject({
@@ -101,15 +103,18 @@ it("migrates preview folders once while preserving custom folders and widgets", 
   const before = JSON.stringify(w);
   const old = defaultLayout(w);
   old.previewLayoutRevision = 0;
+  old.autoFolderRevision = 0;
   old.apps.find((a) => a.id === "wechat")!.folder = "聊天";
   old.apps.find((a) => a.id === "douyin")!.folder = "国内";
   old.apps.find((a) => a.id === "instagram")!.folder = "国际";
   old.apps.find((a) => a.id === "clock")!.folder = "我的工具";
   old.widgets.push({ id: "widget-keep", type: "battery", size: "small" });
   const migrated = validateLayout(old, w);
-  for (const id of ["wechat", "douyin", "instagram"])
+  for (const id of ["wechat", "douyin"])
     expect(migrated.apps.find((a) => a.id === id)!.folder).toBe("");
+  expect(migrated.apps.find((a) => a.id === "instagram")!.folder).toBe("海外 App");
   expect(migrated.apps.find((a) => a.id === "clock")!.folder).toBe("我的工具");
+  expect(migrated.autoFolderRevision).toBe(1);
   expect(migrated.widgets).toEqual(old.widgets);
   expect(JSON.stringify(w)).toBe(before);
   migrated.apps.find((a) => a.id === "wechat")!.folder = "作者新建文件夹";

@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import { createWork, createEmptyWork } from "./demo";
 import { validateWork } from "./schema";
 import {
-  essentialApps,
   installApp,
   removeFromHome,
   uninstallApp,
@@ -13,20 +12,16 @@ describe("optional app lifecycle", () => {
   it("starts newly authored projects without seeded optional content or story", () => {
     const w = createEmptyWork();
     expect(w.nodes).toEqual([]);
-    expect(Object.keys(w.data).sort()).toEqual([...essentialApps].sort());
-    expect(Object.values(w.data).every((items) => items.length === 0)).toBe(
-      true,
-    );
+    expect(Object.keys(w.data).sort()).toEqual(w.apps.filter((a) => a.installed).map((a) => a.id).sort());
+    expect(Object.values(w.data).every((items) => items.length === 0)).toBe(true);
   });
-  it("installs only six necessary system apps in new works", () => {
+  it("starts with all registered apps installed and grouped for easy access", () => {
     const w = createWork();
-    expect(
-      w.apps
-        .filter((a) => a.installed)
-        .map((a) => a.id)
-        .sort(),
-    ).toEqual([...essentialApps].sort());
     expect(w.apps).toHaveLength(49);
+    expect(w.apps.every((a) => a.installed)).toBe(true);
+    expect(w.apps.find((a) => a.id === "wechat")?.folder).toBe("中國 App");
+    expect(w.apps.find((a) => a.id === "instagram")?.folder).toBe("海外 App");
+    expect(w.apps.find((a) => a.id === "phone")?.dock).toBe(true);
   });
   it("upgrades old format v1 app records without uninstalling existing apps", () => {
     const old = createWork();

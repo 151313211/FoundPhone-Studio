@@ -18,6 +18,17 @@
     0 0 0 2px #c0c1c3,
     0 22px 46px #0002;
 }
+.phone-shell.ios18.frameless {
+  width: calc(390px * var(--phone-scale));
+  height: calc(844px * var(--phone-scale));
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.phone-shell.ios18.frameless::before,
+.phone-shell.ios18.frameless::after { display: none; }
+.phone-shell.ios18.frameless .phone-screen { border-radius: 0; }
 .ios18 .phone-screen {
   width: 390px;
   height: 844px;

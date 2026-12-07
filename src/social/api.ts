@@ -134,6 +134,7 @@ export type StoryContext = {
   log: string;
   apps: { id: string; name: string }[];
   ownPosts: { id: string; app: string; body: string }[];
+  worldBook?: string;
 };
 export async function requestStoryEvents(
   e: Endpoint,
@@ -146,7 +147,7 @@ export async function requestStoryEvents(
       {
         role: "system",
         content:
-          '你是互动叙事“捡手机”的主线剧情引擎。根据剧情进度与玩家在社交 App 中的互动，生成少量合理的 App 事件。只输出 JSON：{"events":[{"id":"唯一短ID","app":"App ID","type":"post|story|comment|chat|notification","author":"角色名","body":"内容","thread":"聊天对象(仅chat)","target":"被评论的帖子ID(仅comment)"}]}。只使用给出的 App ID；只把内容放进合适的 App；不要编造玩家的发言。story 仅用于 instagram 的限时动态。',
+          '你是互动叙事“捡手机”的主线剧情引擎。根据剧情进度与玩家在社交 App 中的互动，生成少量合理的 App 事件。只输出 JSON：{"events":[{"id":"唯一短ID","app":"App ID","type":"post|story|comment|chat|notification","author":"角色名","body":"内容","thread":"聊天对象(仅chat)","target":"被评论的帖子ID(仅comment)"}]}。只使用给出的 App ID；只把内容放进合适的 App；不要编造玩家的发言。story 仅用于 instagram 的限时动态。' + (ctx.worldBook ? `\n\n【玩家匯入的世界書／劇情約束】\n${ctx.worldBook}` : ""),
       },
       {
         role: "user",
@@ -177,6 +178,7 @@ export async function requestChatReply(
     personas: Record<string, { 资料: string; 回复语言: string }>;
     history: { author: string; body: string; own: boolean }[];
     log: string;
+    worldBook?: string;
   },
   signal?: AbortSignal,
 ): Promise<{ author: string; body: string }[]> {
@@ -188,7 +190,7 @@ export async function requestChatReply(
     [
       {
         role: "system",
-        content: `你在手机模拟器的 ${ctx.app} 中扮演故事角色。${rule}保持角色口吻与已知剧情一致，简短自然，不要替机主发言。每个角色必须使用角色资料中「回复语言」所写的语言与字体（例如简体中文角色只用简体字），不要跟随玩家界面的繁体中文或玩家消息的字体。`,
+        content: `你在手机模拟器的 ${ctx.app} 中扮演故事角色。${rule}保持角色口吻与已知剧情一致，简短自然，不要替机主发言。每个角色必须使用角色资料中「回复语言」所写的语言与字体（例如简体中文角色只用简体字），不要跟随玩家界面的繁体中文或玩家消息的字体。${ctx.worldBook ? `\n\n【玩家匯入的世界書／劇情約束】\n${ctx.worldBook}` : ""}`, 
       },
       {
         role: "user",

@@ -20,40 +20,29 @@ export function createWork(title = "雨停之前"): Work {
       network: "5G",
       notifications: true,
     },
-    apps: registry.map((a) => ({
-      id: a.id,
-      name: a.name,
-      installed: [
-        "appstore",
-        "phone",
-        "messages",
-        "photos",
-        "notes",
-        "safari",
-        "settings",
-      ].includes(a.id),
-      visible: true,
-      dock: ["phone", "messages", "safari", "music"].includes(a.id),
-      folder:
-        ![
-          "appstore",
-          "wechat",
-          "photos",
-          "notes",
-          "instagram",
-          "whatsapp",
-          "mail",
-          "calendar",
-          "settings",
-          "camera",
-          "alipay",
-          "taobao",
-        ].includes(a.id) &&
-        !["phone", "messages", "safari", "music"].includes(a.id)
-          ? "更多应用"
-          : "",
-      icon: "",
-    })),
+    // Starter works expose the existing App catalog immediately and pre-group
+    // every non-Dock app so players never need to drag icons to organize it.
+    apps: registry.map((a) => {
+      const dock = ["phone", "messages", "safari", "music"].includes(a.id);
+      const systemApps = new Set(["appstore", "contacts", "photos", "camera", "notes", "calendar", "mail", "clock", "reminders", "files", "maps", "weather", "wallet", "health", "find", "calculator", "settings"]);
+      const localApps = new Set(["wechat", "qq", "weibo", "redbook", "douyin", "bilibili", "alipay", "taobao", "netease", "delivery", "forum"]);
+      const folder = dock || a.id === "appstore"
+        ? ""
+        : systemApps.has(a.id)
+          ? "系統與生活"
+          : localApps.has(a.id)
+            ? "中國 App"
+            : "海外 App";
+      return {
+        id: a.id,
+        name: a.name,
+        installed: true,
+        visible: true,
+        dock,
+        folder,
+        icon: "",
+      };
+    }),
     data: {},
     variables: { found: false },
     nodes: [],

@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Check, ChevronRight, Image as ImageIcon, Info, Plug } from "lucide-react";
+import { BookOpen, Check, ChevronRight, FileUp, Image as ImageIcon, Plug, Trash2 } from "lucide-react";
 import { configured, loadAi, newProfileId, saveAi, testEndpoint, type AiConfig, type ApiProfile } from "./api";
 import { useSocial } from "./context";
+import { importWorldBook, readWorldBook, saveWorldBook, type WorldBook } from "./worldbook";
 import {
   readWallpaper,
   saveCustomWallpaper,
@@ -66,6 +67,72 @@ export function WallpaperSettings({ workId }: { workId: string }) {
     </>
   );
 }
+export function WorldBookSettings({ workId }: { workId: string }) {
+  const [book, setBook] = useState<WorldBook>(() => readWorldBook(workId));
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const save = () => {
+    try {
+      saveWorldBook(workId, book);
+      setNotice("世界書已儲存；之後的 AI 主線與 NPC 回覆會使用這些內容。");
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "儲存失敗");
+      setNotice("");
+    }
+  };
+  return (
+    <div className="worldbook-settings">
+      <p className="api-info">可匯入 JSON 劇本模板或 TXT 規則，亦可直接編輯。內容只保存在這個作品的瀏覽器資料中；匯入／儲存不會呼叫 AI。AI 請求時會把世界書作為背景約束附上。</p>
+      <label className="worldbook-upload">
+        <FileUp size={19} />
+        <span>{book.fileName ? `目前檔案：${book.fileName} · 點此更換` : "匯入 JSON 或 TXT"}</span>
+        <input
+          type="file"
+          accept=".json,.txt,application/json,text/plain"
+          aria-label="匯入世界書 JSON 或 TXT"
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+              const imported = await importWorldBook(file);
+              setBook(imported);
+              setError("");
+              setNotice("已讀取檔案，請確認內容後按「儲存世界書」。");
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "匯入失敗");
+              setNotice("");
+            }
+            e.currentTarget.value = "";
+          }}
+        />
+      </label>
+      <label className="api-field">
+        <span>世界書名稱</span>
+        <input value={book.fileName} maxLength={200} placeholder="例如：主線世界觀" onChange={(e) => setBook({ ...book, fileName: e.target.value })} />
+      </label>
+      <label className="api-field">
+        <span>世界書內容</span>
+        <textarea aria-label="世界書內容" rows={12} maxLength={80_000} value={book.content} placeholder="輸入世界觀、人物規則、互動邊界、敘事限制……" onChange={(e) => setBook({ ...book, content: e.target.value })} />
+        <small>{book.content.length.toLocaleString()} / 80,000 字元</small>
+      </label>
+      {error && <p className="api-info err" role="alert">{error}</p>}
+      {notice && <p className="api-info ok" role="status">{notice}</p>}
+      <div className="api-actions">
+        <button className="api-pill primary" onClick={save}>儲存世界書</button>
+        <button className="api-pill danger" onClick={() => {
+          if (!window.confirm("清除目前作品的世界書？已儲存的原始作品與遊玩存檔不受影響。")) return;
+          const blank = { fileName: "", content: "" };
+          saveWorldBook(workId, blank);
+          setBook(blank);
+          setNotice("世界書已清除。");
+          setError("");
+        }}><Trash2 size={14} /> 清除</button>
+      </div>
+    </div>
+  );
+}
+
 type Test = { s: "idle" } | { s: "busy" } | { s: "ok"; msg: string } | { s: "err"; msg: string };
 function ProfileEditor({
   initial,
@@ -224,15 +291,15 @@ export function AiSettings() {
 /** 模拟器设定 menu: API, wallpaper, data & privacy (no world book in this project). */
 export function SimulatorMenu({ push }: { push: (page: string) => void }) {
   const rows: [string, string, string][] = [
+    ["世界書", "匯入 JSON／TXT，為 AI 提供背景與互動約束", ""],
     ["API 設定", "多組設定檔、主線／訊息用途指派", ""],
     ["牆紙", "更換、預覽與恢復預設牆紙", ""],
-    ["資料與隱私", "資料存放位置與限制", ""],
   ];
   return (
     <div className="sim-menu">
       {rows.map(([name, sub]) => (
         <button key={name} className="sim-menu-row" onClick={() => push(name)}>
-          <span className={"sim-menu-glyph g-" + name}>{name === "API 設定" ? <Plug size={18} /> : name === "牆紙" ? <ImageIcon size={18} /> : <Info size={18} />}</span>
+          <span className={"sim-menu-glyph g-" + name}>{name === "API 設定" ? <Plug size={18} /> : name === "牆紙" ? <ImageIcon size={18} /> : <BookOpen size={18} />}</span>
           <span>
             <strong>{name}</strong>
             <small>{sub}</small>

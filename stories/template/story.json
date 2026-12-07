@@ -13,7 +13,15 @@
     "wallpaper": "apple-wwdc26"
   },
   "installedApps": [
-    "appstore",
+    {
+      "id": "appstore",
+      "name": "appstore",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "",
+      "icon": ""
+    },
     {
       "id": "wechat",
       "name": "微信",
@@ -32,10 +40,42 @@
       "folder": "",
       "icon": ""
     },
-    "phone",
-    "messages",
-    "contacts",
-    "photos",
+    {
+      "id": "phone",
+      "name": "phone",
+      "installed": true,
+      "visible": true,
+      "dock": true,
+      "folder": "",
+      "icon": ""
+    },
+    {
+      "id": "messages",
+      "name": "messages",
+      "installed": true,
+      "visible": true,
+      "dock": true,
+      "folder": "",
+      "icon": ""
+    },
+    {
+      "id": "contacts",
+      "name": "contacts",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "系統與生活",
+      "icon": ""
+    },
+    {
+      "id": "photos",
+      "name": "photos",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "系統與生活",
+      "icon": ""
+    },
     {
       "id": "camera",
       "name": "相机",
@@ -45,47 +85,375 @@
       "folder": "",
       "icon": ""
     },
-    "safari",
-    "notes",
-    "calendar",
-    "mail",
-    "clock",
-    "reminders",
-    "files",
-    "music",
-    "maps",
-    "weather",
-    "wallet",
-    "health",
-    "find",
-    "calculator",
-    "settings",
-    "qq",
-    "weibo",
-    "redbook",
-    "bilibili",
-    "alipay",
-    "taobao",
-    "netease",
-    "delivery",
-    "forum",
-    "whatsapp",
-    "instagram",
-    "tiktok",
-    "twitter",
-    "telegram",
-    "discord",
-    "youtube",
-    "line",
-    "snapchat",
-    "facebook",
-    "messenger",
-    "reddit",
-    "spotify",
-    "netflix",
-    "pinterest",
-    "threads",
-    "kakao"
+    {
+      "id": "safari",
+      "name": "safari",
+      "installed": true,
+      "visible": true,
+      "dock": true,
+      "folder": "",
+      "icon": ""
+    },
+    {
+      "id": "notes",
+      "name": "notes",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "系統與生活",
+      "icon": ""
+    },
+    {
+      "id": "calendar",
+      "name": "calendar",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "系統與生活",
+      "icon": ""
+    },
+    {
+      "id": "mail",
+      "name": "mail",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "系統與生活",
+      "icon": ""
+    },
+    {
+      "id": "clock",
+      "name": "clock",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "系統與生活",
+      "icon": ""
+    },
+    {
+      "id": "reminders",
+      "name": "reminders",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "系統與生活",
+      "icon": ""
+    },
+    {
+      "id": "files",
+      "name": "files",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "系統與生活",
+      "icon": ""
+    },
+    {
+      "id": "music",
+      "name": "music",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "工具與娛樂",
+      "icon": ""
+    },
+    {
+      "id": "maps",
+      "name": "maps",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "系統與生活",
+      "icon": ""
+    },
+    {
+      "id": "weather",
+      "name": "weather",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "系統與生活",
+      "icon": ""
+    },
+    {
+      "id": "wallet",
+      "name": "wallet",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "系統與生活",
+      "icon": ""
+    },
+    {
+      "id": "health",
+      "name": "health",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "系統與生活",
+      "icon": ""
+    },
+    {
+      "id": "find",
+      "name": "find",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "系統與生活",
+      "icon": ""
+    },
+    {
+      "id": "calculator",
+      "name": "calculator",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "系統與生活",
+      "icon": ""
+    },
+    {
+      "id": "settings",
+      "name": "settings",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "系統與生活",
+      "icon": ""
+    },
+    {
+      "id": "qq",
+      "name": "qq",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "中國 App",
+      "icon": ""
+    },
+    {
+      "id": "weibo",
+      "name": "weibo",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "中國 App",
+      "icon": ""
+    },
+    {
+      "id": "redbook",
+      "name": "redbook",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "中國 App",
+      "icon": ""
+    },
+    {
+      "id": "bilibili",
+      "name": "bilibili",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "中國 App",
+      "icon": ""
+    },
+    {
+      "id": "alipay",
+      "name": "alipay",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "中國 App",
+      "icon": ""
+    },
+    {
+      "id": "taobao",
+      "name": "taobao",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "中國 App",
+      "icon": ""
+    },
+    {
+      "id": "netease",
+      "name": "netease",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "中國 App",
+      "icon": ""
+    },
+    {
+      "id": "delivery",
+      "name": "delivery",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "中國 App",
+      "icon": ""
+    },
+    {
+      "id": "forum",
+      "name": "forum",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "中國 App",
+      "icon": ""
+    },
+    {
+      "id": "whatsapp",
+      "name": "whatsapp",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "海外 App",
+      "icon": ""
+    },
+    {
+      "id": "instagram",
+      "name": "instagram",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "海外 App",
+      "icon": ""
+    },
+    {
+      "id": "tiktok",
+      "name": "tiktok",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "海外 App",
+      "icon": ""
+    },
+    {
+      "id": "twitter",
+      "name": "twitter",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "海外 App",
+      "icon": ""
+    },
+    {
+      "id": "telegram",
+      "name": "telegram",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "海外 App",
+      "icon": ""
+    },
+    {
+      "id": "discord",
+      "name": "discord",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "海外 App",
+      "icon": ""
+    },
+    {
+      "id": "youtube",
+      "name": "youtube",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "海外 App",
+      "icon": ""
+    },
+    {
+      "id": "line",
+      "name": "line",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "海外 App",
+      "icon": ""
+    },
+    {
+      "id": "snapchat",
+      "name": "snapchat",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "海外 App",
+      "icon": ""
+    },
+    {
+      "id": "facebook",
+      "name": "facebook",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "海外 App",
+      "icon": ""
+    },
+    {
+      "id": "messenger",
+      "name": "messenger",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "海外 App",
+      "icon": ""
+    },
+    {
+      "id": "reddit",
+      "name": "reddit",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "海外 App",
+      "icon": ""
+    },
+    {
+      "id": "spotify",
+      "name": "spotify",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "海外 App",
+      "icon": ""
+    },
+    {
+      "id": "netflix",
+      "name": "netflix",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "海外 App",
+      "icon": ""
+    },
+    {
+      "id": "pinterest",
+      "name": "pinterest",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "海外 App",
+      "icon": ""
+    },
+    {
+      "id": "threads",
+      "name": "threads",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "海外 App",
+      "icon": ""
+    },
+    {
+      "id": "kakao",
+      "name": "kakao",
+      "installed": true,
+      "visible": true,
+      "dock": false,
+      "folder": "海外 App",
+      "icon": ""
+    }
   ],
   "contacts": [
     {

@@ -2603,6 +2603,19 @@ label {
   background: radial-gradient(ellipse, #e1e8d8, #f5f6f0);
   color: #344a31;
 }
+.standalone-player.frameless {
+  width: 100vw;
+  height: 100dvh;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  justify-content: center;
+  background: radial-gradient(ellipse at 50% 42%, #f7eef8, #dce8f2 70%, #e6e2ed);
+}
+.standalone-player.frameless .player-title,
+.standalone-player.frameless .player-footnote { display: none; }
 .player-title {
   text-align: center;
 }

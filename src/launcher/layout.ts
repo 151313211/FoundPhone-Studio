@@ -14,6 +14,7 @@ export const layoutSchema = z
     version: z.literal(1),
     workId: z.string(),
     previewLayoutRevision: z.number().int().min(0).default(0),
+    autoFolderRevision: z.number().int().min(0).default(0),
     apps: workSchema.shape.apps,
     widgets: z.array(widgetSchema).max(24),
     order: z.array(z.string().max(150)).max(500),
@@ -33,6 +34,16 @@ export const layoutSchema = z
 export type DeviceLayout = z.infer<typeof layoutSchema>;
 export type Widget = z.infer<typeof widgetSchema>;
 export type AppConfig = Work["apps"][number];
+const DOCK_APPS = new Set(["phone", "messages", "safari", "music"]);
+const LOCAL_APPS = new Set(["wechat", "qq", "weibo", "redbook", "douyin", "bilibili", "alipay", "taobao", "netease", "delivery", "forum"]);
+const FOREIGN_APPS = new Set(["whatsapp", "instagram", "tiktok", "twitter", "telegram", "discord", "youtube", "line", "snapchat", "facebook", "messenger", "reddit", "spotify", "netflix", "pinterest", "threads", "kakao"]);
+const SYSTEM_APPS = new Set(["contacts", "photos", "camera", "notes", "calendar", "mail", "clock", "reminders", "files", "maps", "weather", "wallet", "health", "find", "calculator", "settings"]);
+function suggestedFolder(id: string) {
+  if (LOCAL_APPS.has(id)) return "中國 App";
+  if (FOREIGN_APPS.has(id)) return "海外 App";
+  if (SYSTEM_APPS.has(id)) return "系統與生活";
+  return "工具與娛樂";
+}
 export function ensureAppStore(work: Work): Work {
   return work.apps.some((a) => a.id === "appstore")
     ? work
@@ -58,13 +69,14 @@ export function defaultLayout(input: Work): DeviceLayout {
     version: 1,
     workId: w.id,
     previewLayoutRevision: w.id === "ui-test-phone-v2" ? 1 : 0,
+    autoFolderRevision: 1,
     apps: structuredClone(w.apps)
       .sort((a, b) => (a.id === "appstore" ? -1 : b.id === "appstore" ? 1 : 0))
-      .map((a) =>
-        a.id === "appstore"
-          ? { ...a, installed: true, visible: true, folder: "", dock: false }
-          : a,
-      ),
+      .map((a) => {
+        if (a.id === "appstore") return { ...a, installed: true, visible: true, folder: "", dock: false };
+        if (a.dock || DOCK_APPS.has(a.id) || a.folder) return a;
+        return { ...a, folder: suggestedFolder(a.id) };
+      }),
     // Glass main-story card on the first page (removable like any widget).
     widgets: [{ id: "widget-story", type: "story", size: "medium" }],
     order: ["widget-story"],
@@ -118,6 +130,15 @@ export function validateLayout(raw: unknown, input: Work) {
       ...layout.order.filter((id) => !visibleApps.includes(id)),
     ];
     layout.previewLayoutRevision = 1;
+  }
+  if (layout.autoFolderRevision < 1) {
+    const authored = new Map(w.apps.map((a) => [a.id, a]));
+    for (const app of layout.apps) {
+      if (app.folder || app.dock || DOCK_APPS.has(app.id) || app.id === "appstore" || ["wechat", "douyin"].includes(app.id)) continue;
+      app.folder = authored.get(app.id)?.folder || suggestedFolder(app.id);
+      delete layout.positions[app.id];
+    }
+    layout.autoFolderRevision = 1;
   }
   const entries = homeEntries(layout),
     packed = packHome(entries, layout.positions);

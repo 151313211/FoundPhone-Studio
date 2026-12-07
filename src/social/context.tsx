@@ -13,7 +13,6 @@ import {
   deleteComment,
   deletePost,
   editPost,
-  isSocialApp,
   logSummary,
   markRead,
   readSocial,
@@ -21,6 +20,7 @@ import {
   type SocialAppId,
   type SocialState,
 } from "./model";
+import { worldBookPrompt } from "./worldbook";
 import {
   chatEndpoint,
   loadAi,
@@ -62,6 +62,8 @@ export type SocialApi = {
   markRead: (app: string) => void;
 };
 const SocialContext = createContext<SocialApi | null>(null);
+// NPC platform access follows the requested China-local setting; overseas apps remain installed and browseable by the player.
+const npcAllowedApps = new Set<SocialAppId>(["wechat", "qq", "weibo", "douyin", "bilibili"]);
 export const useSocial = () => useContext(SocialContext);
 export function SocialProvider({
   work,
@@ -145,15 +147,16 @@ export function SocialProvider({
         trace: r.trace.slice(-12).join("\n"),
         log: logSummary(s),
         apps: work.apps
-          .filter((a) => a.installed && isSocialApp(a.id))
+          .filter((a) => a.installed && npcAllowedApps.has(a.id as SocialAppId))
           .map((a) => ({ id: a.id, name: a.name })),
         ownPosts: s.posts.filter((p) => p.own).map((p) => ({ id: p.id, app: p.app, body: p.body })),
+        worldBook: worldBookPrompt(work.id),
       });
       const latest = runtime();
       const applied = applyStoryEvents(
         readSocial(latest.social),
         res.events,
-        installed,
+        installed.filter((id) => npcAllowedApps.has(id as SocialAppId)),
         latest.time || work.phone.time,
         appName,
       );
@@ -190,8 +193,14 @@ export function SocialProvider({
     chat: async (app, thread, body, sticker) => {
       const key = `chat:${app}:${thread}`;
       if (!enabled || busy.current.has(key)) return false;
-      const endpoint = chatEndpoint(loadAi());
       setErrors((x) => ({ ...x, [key]: "" }));
+      if (!npcAllowedApps.has(app)) {
+        // Let the player inspect and use the app locally, but do not give Chinese NPCs accounts there or spend API calls.
+        set((s) => addChat(s, app, thread, owner, body, time, { sticker }));
+        setErrors((x) => ({ ...x, [key]: "這個海外 App 可以自由瀏覽，但目前主線 NPC 不會在此平台互動；請改用微信、QQ、微博、抖音或哔哩哔哩。" }));
+        return true;
+      }
+      const endpoint = chatEndpoint(loadAi());
       if (!endpoint) {
         // Without a messaging API the player's own message is still saved
         // locally; nobody answers, and no reply is invented.
@@ -218,6 +227,7 @@ export function SocialProvider({
           personas: personas(app, members),
           history,
           log: logSummary(s),
+          worldBook: worldBookPrompt(work.id),
         });
         const replies = acceptReplies(raw, members);
         if (!replies.length) throw Error("API 回覆中沒有有效的角色發言");

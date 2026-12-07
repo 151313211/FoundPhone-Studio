@@ -194,8 +194,10 @@ function PhoneRuntime({
   onOpen,
   runtime: external,
   onRuntime,
+  frameless = false,
 }: {
   deviceLayout: ReturnType<typeof useDeviceLayout>;
+  frameless?: boolean;
   work: Work;
   creator?: boolean;
   onEdit?: (app: string, item: Item) => void;
@@ -242,13 +244,15 @@ function PhoneRuntime({
     const el = shell.current;
     if (!el) return;
     const fit = () => {
+      const availableWidth = el.parentElement!.clientWidth;
+      const availableHeight = window.innerHeight - (creator ? 170 : external ? 150 : 0);
       setDeviceScale(
         Math.max(
           0.4,
           Math.min(
             1,
-            (el.parentElement!.clientWidth - 24) / 407,
-            (window.innerHeight - (creator ? 170 : external ? 150 : 40)) / 866,
+            availableWidth / (frameless ? 390 : 407),
+            availableHeight / (frameless ? 844 : 866),
           ),
         ),
       );
@@ -261,7 +265,7 @@ function PhoneRuntime({
       observer.disconnect();
       window.removeEventListener("resize", fit);
     };
-  }, [creator, ready]);
+  }, [creator, ready, frameless]);
   const s = external ?? own;
   const runtimeRef = useRef(s);
   runtimeRef.current = s;
@@ -394,7 +398,7 @@ function PhoneRuntime({
     <div
       ref={shell}
       style={{ "--phone-scale": deviceScale } as CSSProperties}
-      className={`phone-shell ios18 ${work.phone.theme === "dark" ? "dark-phone" : ""}`}
+      className={`phone-shell ios18 ${frameless ? "frameless" : ""} ${work.phone.theme === "dark" ? "dark-phone" : ""}`}
     >
       <SocialProvider
         work={work}
